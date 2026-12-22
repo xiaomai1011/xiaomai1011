@@ -1,0 +1,36 @@
+name: 📡 D-Mail 传输
+description: 向未来道具研究所发送一封跨越世界线的 D-Mail
+title: "📡 D-Mail 传输终端"
+labels:
+  - d-mail
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ## EL PSY CONGROO.
+        请选择目标世界线并写下要传送的 D-Mail。未来道具研究所会自动接收这条消息。
+  - type: input
+    id: worldline
+    attributes:
+      label: 发送者世界线
+      description: 例如 1.048596 或 0.571024
+      placeholder: 1.048596
+    validations:
+      required: true
+  - type: input
+    id: subject
+    attributes:
+      label: 主题
+      description: 这封 D-Mail 的简短标题
+      placeholder: 关于世界线收束的留言
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: 正文
+      description: 写下要发送给未来道具研究所的内容
+      placeholder: |
+        在这里输入 D-Mail 正文……
+    validations:
+      required: true
