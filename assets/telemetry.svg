@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 94" width="860" height="94" role="img" aria-label="Steins Gate Telemetry">
+<title>Steins Gate Telemetry</title>
+<defs>
+<filter id="nixieGlow" x="-50%" y="-50%" width="200%" height="200%">
+  <feGaussianBlur stdDeviation="2.2" result="blur"/>
+  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<linearGradient id="glassReflect" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+  <stop offset="50%" stop-color="#ffffff" stop-opacity="0.06"/>
+  <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="oscSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0"/>
+  <stop offset="50%" stop-color="#ff9f1c" stop-opacity="0.12"/>
+  <stop offset="75%" stop-color="#ffe09e" stop-opacity="0.18"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
+</linearGradient>
+<clipPath id="oscClip"><rect x="426" y="12" width="420" height="70" rx="7"/></clipPath>
+</defs>
+<style>
+.nx-breath { animation: nxBreath 4.2s ease-in-out infinite; }
+@keyframes nxBreath { 0%, 100% { opacity: 0.96; } 50% { opacity: 0.82; } }
+.osc-sweep { animation: oscScan 4.4s linear infinite; }
+@keyframes oscScan { 0% { transform: translateX(-40px); } 100% { transform: translateX(390px); } }
+</style>
+<rect x="0.5" y="0.5" width="859" height="93" rx="9" fill="#1b1916" stroke="rgba(255,224,158,0.20)" stroke-width="1"/>
+<rect x="14" y="12" width="128" height="70" rx="7" fill="#120f0c" stroke="#5f4628" stroke-width="1.5"/><rect x="26" y="14" width="20" height="66" rx="3" fill="url(#glassReflect)"/><text x="78" y="30" fill="#a39788" font-family="'Courier New',ui-monospace,monospace" font-size="8.8" letter-spacing="0.8" text-anchor="middle">CONTRIBUTIONS</text><text class="nx-breath" x="78" y="62" fill="#ffae34" filter="url(#nixieGlow)" font-family="'Courier New',ui-monospace,monospace" font-size="19" font-weight="700" text-anchor="middle">111</text><rect x="150" y="12" width="128" height="70" rx="7" fill="#120f0c" stroke="#5f4628" stroke-width="1.5"/><rect x="162" y="14" width="20" height="66" rx="3" fill="url(#glassReflect)"/><text x="214" y="30" fill="#a39788" font-family="'Courier New',ui-monospace,monospace" font-size="8.8" letter-spacing="0.8" text-anchor="middle">STARS</text><text class="nx-breath" x="214" y="62" fill="#ffae34" filter="url(#nixieGlow)" font-family="'Courier New',ui-monospace,monospace" font-size="19" font-weight="700" text-anchor="middle">29</text><rect x="286" y="12" width="128" height="70" rx="7" fill="#120f0c" stroke="#5f4628" stroke-width="1.5"/><rect x="298" y="14" width="20" height="66" rx="3" fill="url(#glassReflect)"/><text x="350" y="30" fill="#a39788" font-family="'Courier New',ui-monospace,monospace" font-size="8.8" letter-spacing="0.8" text-anchor="middle">BEST STREAK</text><text class="nx-breath" x="350" y="62" fill="#ffae34" filter="url(#nixieGlow)" font-family="'Courier New',ui-monospace,monospace" font-size="19" font-weight="700" text-anchor="middle">6d</text>
+
+<rect x="426" y="12" width="420" height="70" rx="7" fill="#14120f" stroke="#3c3326" stroke-width="1"/>
+<g clip-path="url(#oscClip)">
+  <line x1="435" y1="48" x2="837" y2="48" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="3 4"/>
+  <line x1="435" y1="64" x2="837" y2="64" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="3 4"/>
+  <rect class="osc-sweep" x="426" y="12" width="36" height="70" fill="url(#oscSweepGrad)"/>
+  <polyline points="437.0,74.0 450.7,74.0 464.4,74.0 478.2,74.0 491.9,74.0 505.6,74.0 519.3,74.0 533.1,58.9 546.8,58.9 560.5,54.8 574.2,50.6 588.0,50.6 601.7,50.6 615.4,50.6 629.1,50.6 642.9,50.6 656.6,50.6 670.3,50.6 684.0,50.6 697.8,50.6 711.5,50.6 725.2,49.2 738.9,49.2 752.7,46.5 766.4,46.5 780.1,43.8 793.8,41.0 807.6,41.0 821.3,41.0 835.0,41.0" fill="none" stroke="#ffe09e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <polyline points="437.0,77.0 450.7,77.0 464.4,77.0 478.2,77.0 491.9,77.0 505.6,77.0 519.3,77.0 533.1,54.0 546.8,77.0 560.5,70.7 574.2,70.7 588.0,77.0 601.7,77.0 615.4,77.0 629.1,77.0 642.9,77.0 656.6,77.0 670.3,77.0 684.0,77.0 697.8,77.0 711.5,77.0 725.2,74.9 738.9,77.0 752.7,72.8 766.4,77.0 780.1,72.8 793.8,72.8 807.6,77.0 821.3,77.0 835.0,77.0" fill="none" stroke="#ff9f1c" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.92"/>
+  <circle cx="835.0" cy="41.0" r="3" fill="#ffe09e"/>
+  <circle cx="835.0" cy="77.0" r="2.6" fill="#ff9f1c"/>
+  <text x="435" y="24.5" fill="#9c9284" font-family="'Courier New',ui-monospace,monospace" font-size="9.2">PHONEWAVE (TEMP) // 30D REAL WAVEFORM</text>
+  <text x="786" y="24.5" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="9.2" font-weight="700" text-anchor="end">━ CUM</text>
+  <text x="837" y="24.5" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="9.2" font-weight="700" text-anchor="end">━ DAILY</text>
+</g>
+</svg>

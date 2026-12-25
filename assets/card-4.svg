@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 424 146" width="424" height="146" role="img" aria-label="GZIST-Hotspot — 未来道具 4 号机">
+<title>GZIST-Hotspot — 未来道具 4 号机</title>
+<defs>
+<clipPath id="cardClip"><rect x="0" y="0" width="424" height="146" rx="7"/></clipPath>
+<filter id="ledGlow" x="-150%" y="-150%" width="400%" height="400%">
+  <feGaussianBlur stdDeviation="1.8" result="blur"/>
+  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<style>
+.led-amber { animation: ledPulse 2.5s ease-in-out infinite 0.5s; }
+@keyframes ledPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.wave-pulse { stroke-dasharray: 120; stroke-dashoffset: 120; animation: wFlow 3.5s linear infinite; }
+@keyframes wFlow { 0% { stroke-dashoffset: 120; } 60% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: -120; } }
+</style>
+<rect x="0" y="0" width="424" height="146" rx="7" fill="#14120f"/>
+<rect x="0.5" y="0.5" width="423" height="145" rx="7" fill="none" stroke="#383024" stroke-width="1"/>
+<rect x="0" y="0" width="3" height="146" fill="#ff9f1c" clip-path="url(#cardClip)"/>
+
+<rect x="14" y="12" width="64" height="18" rx="3" fill="#231a11" stroke="#594126" stroke-width="1"/>
+<text x="46" y="25" fill="#ffae34" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="700" text-anchor="middle">0.409420</text>
+<text x="393" y="25" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="11" font-weight="700" text-anchor="end">★ 4</text>
+<circle class="led-amber" cx="401" cy="21" r="2.4" fill="#ff9f1c" filter="url(#ledGlow)"/>
+
+<text x="14" y="55" fill="#fff6e5" font-family="'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="13.5" font-weight="700">GZIST-Hotspot</text>
+<text x="129.3" y="54.5" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="600">未来道具 4 号机</text>
+
+<text x="14" y="77" fill="#a99e8e" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="11.4">校园网有线转热点一键开关与防断网工具，</text>
+<text x="14" y="93" fill="#a99e8e" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="11.4">网卡自适应 + Wi-Fi Direct 排障手册。</text>
+
+<line x1="14" y1="107" x2="410" y2="107" stroke="rgba(255,224,158,0.16)" stroke-width="1" stroke-dasharray="3 4"/>
+<text x="14" y="128" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="10">Go · PowerShell</text>
+<g transform="translate(296 113)">
+  <path d="M2,13 Q22,11 46,11 T82,7 T110,5" fill="none" stroke="#ff9f1c" stroke-opacity="0.24" stroke-width="1.5"/>
+  <path class="wave-pulse" d="M2,13 Q22,11 46,11 T82,7 T110,5" fill="none" stroke="#ff9f1c" stroke-width="1.8" style="animation-delay:2.1s;"/>
+</g>
+</svg>
