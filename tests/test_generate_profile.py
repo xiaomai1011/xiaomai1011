@@ -48,9 +48,11 @@ def make_repo(
     fork=False,
     archived=False,
     description=None,
+    owner="xiaomai1011",
 ):
     return {
         "name": name,
+        "nameWithOwner": f"{owner}/{name}",
         "description": description if description is not None else f"{name} public project",
         "isPrivate": private,
         "isFork": fork,
@@ -58,7 +60,7 @@ def make_repo(
         "stargazerCount": stars,
         "forkCount": 0,
         "updatedAt": updated,
-        "url": f"https://github.com/xiaomai1011/{name}",
+        "url": f"https://github.com/{owner}/{name}",
         "primaryLanguage": {"name": primary, "color": "#ffffff"},
         "languages": {
             "edges": [
@@ -194,6 +196,33 @@ def generate_to_dir(payload, out_dir, username="xiaomai1011"):
     user = gp.extract_user(payload)
     portrait = (ROOT / "src/assets/kurisu_amadeus_256.png").read_bytes()
     return gp.generate_assets(user, username, portrait, Path(out_dir))
+
+
+def generate_svgs(payload):
+    with tempfile.TemporaryDirectory() as tmp:
+        out = Path(tmp) / "assets"
+        generate_to_dir(payload, out)
+        return {
+            path.name: path.read_text(encoding="utf-8")
+            for path in sorted(out.glob("*.svg"))
+        }
+
+
+def hero_repo_total(svg_text):
+    match = re.search(r">(\d+)</text>\s*<text[^>]*>REPOS</text>", svg_text)
+    if not match:
+        raise AssertionError("REPOS total not found in hero SVG")
+    return match.group(1)
+
+
+def telemetry_value(svg_text, label):
+    match = re.search(
+        rf">{re.escape(label)}</text><text[^>]*>([^<]+)</text>",
+        svg_text,
+    )
+    if not match:
+        raise AssertionError(f"{label} not found in telemetry SVG")
+    return match.group(1)
 
 
 def local_name(tag):
@@ -422,6 +451,267 @@ class ProfileGenerationTests(unittest.TestCase):
             self.assertNotIn("Cobol", svg_texts["middle.svg"])
             self.assertIn(">28</text>", svg_texts["telemetry.svg"])
 
+    def test_transferred_org_repos_restore_cards_languages_and_totals(self):
+        self.assertEqual(
+            gp.EXTRA_PUBLIC_REPOS,
+            (("nerv-base", "StudyNext"), ("nerv-base", "VibeDeck")),
+        )
+        self.assertIn("fragment RepoFields on Repository", gp.PROFILE_QUERY)
+        self.assertIn(
+            'extraRepo0: repository(owner: "nerv-base", name: "StudyNext")',
+            gp.PROFILE_QUERY,
+        )
+        self.assertIn(
+            'extraRepo1: repository(owner: "nerv-base", name: "VibeDeck")',
+            gp.PROFILE_QUERY,
+        )
+        self.assertIn("...RepoFields", gp.PROFILE_QUERY)
+
+        payload = copy.deepcopy(self.payload)
+        user = payload["data"]["user"]
+        user["repositories"]["nodes"] = [
+            make_repo(
+                "xiaomai1011",
+                2,
+                "Python",
+                [("Python", 50)],
+                "2026-12-22T10:00:00Z",
+            ),
+            make_repo(
+                "GZIST-DormSignin-Baiyun",
+                8,
+                "Go",
+                [("Go", 1100)],
+                "2026-12-21T13:52:15Z",
+                archived=True,
+            ),
+            make_repo(
+                "GZIST-NetKeeper",
+                12,
+                "Go",
+                [("Go", 289), ("HTML", 5), ("Batchfile", 2)],
+                "2026-12-12T13:35:26Z",
+            ),
+            make_repo(
+                "GZIST-Hotspot",
+                4,
+                "Go",
+                [("Go", 88), ("PowerShell", 7)],
+                "2026-10-14T06:03:10Z",
+            ),
+        ]
+        user["repositories"]["totalCount"] = len(user["repositories"]["nodes"])
+        payload["data"]["extraRepo0"] = make_repo(
+            "StudyNext",
+            3,
+            "TypeScript",
+            [
+                ("TypeScript", 6809),
+                ("CSS", 834),
+                ("Go", 82),
+                ("JavaScript", 53),
+                ("Python", 12),
+            ],
+            "2026-12-21T04:37:48Z",
+            owner="nerv-base",
+        )
+        payload["data"]["extraRepo1"] = make_repo(
+            "VibeDeck",
+            1,
+            "Go",
+            [
+                ("Go", 805),
+                ("TypeScript", 430),
+                ("JavaScript", 130),
+                ("CSS", 122),
+                ("PowerShell", 104),
+            ],
+            "2026-12-03T08:01:55Z",
+            owner="nerv-base",
+        )
+
+        snapshot = copy.deepcopy(payload)
+        extracted = gp.extract_user(payload)
+        self.assertEqual(payload, snapshot)
+        self.assertEqual(
+            {repo["name"] for repo in gp.public_repos_from_user(extracted)},
+            {
+                "xiaomai1011",
+                "GZIST-DormSignin-Baiyun",
+                "GZIST-NetKeeper",
+                "GZIST-Hotspot",
+                "StudyNext",
+                "VibeDeck",
+            },
+        )
+
+        svgs = generate_svgs(payload)
+        self.assertEqual(set(svgs), set(EXPECTED_VIEWBOXES))
+        for text in svgs.values():
+            ET.fromstring(text)
+
+        expected_cards = [
+            ("card-1.svg", "StudyNext", 3),
+            ("card-2.svg", "GZIST-NetKeeper", 12),
+            ("card-3.svg", "VibeDeck", 1),
+            ("card-4.svg", "GZIST-Hotspot", 4),
+        ]
+        for filename, repo_name, stars in expected_cards:
+            self.assertIn(f">{repo_name}</text>", svgs[filename])
+            self.assertIn(f"★ {stars}", svgs[filename])
+        self.assertNotIn(">xiaomai1011</text>", svgs["card-1.svg"])
+
+        middle = svgs["middle.svg"]
+        self.assertIn(">TypeScript</text>", middle)
+        self.assertIn("66%", middle)
+        self.assertIn("22%", middle)
+        self.assertIn("12%", middle)
+        self.assertIn("CSS / JS / PS", middle)
+
+        hero = svgs["hero.svg"]
+        self.assertIn("Followers 6 · Stars 30 · UTC+8", hero)
+        self.assertEqual(hero_repo_total(hero), "6")
+        self.assertEqual(telemetry_value(svgs["telemetry.svg"], "STARS"), "30")
+
+    def test_org_private_repo_isolation(self):
+        payload = copy.deepcopy(self.payload)
+        payload["data"]["extraRepo0"] = make_repo(
+            "PrivateOrgSecret",
+            9999,
+            "Cobol",
+            [("Cobol", 999999)],
+            "2026-12-23T12:00:00Z",
+            private=True,
+            description="PrivateOrgSecret private Cobol repository",
+            owner="nerv-base",
+        )
+        payload["data"]["extraRepo1"] = None
+
+        extracted = gp.extract_user(payload)
+        self.assertNotIn(
+            "PrivateOrgSecret",
+            {repo.get("name") for repo in gp.public_repos_from_user(extracted)},
+        )
+
+        svgs = generate_svgs(payload)
+        self.assertEqual(set(svgs), set(EXPECTED_VIEWBOXES))
+        for name, text in svgs.items():
+            self.assertNotIn("PrivateOrgSecret", text, name)
+            self.assertNotIn("Cobol", text, name)
+            self.assertNotIn("9999", text, name)
+            self.assertNotIn("999999", text, name)
+            ET.fromstring(text)
+        self.assertIn("Followers 6 · Stars 28 · UTC+8", svgs["hero.svg"])
+        self.assertEqual(hero_repo_total(svgs["hero.svg"]), "5")
+        self.assertEqual(telemetry_value(svgs["telemetry.svg"], "STARS"), "28")
+        self.assertNotIn("Cobol", svgs["middle.svg"])
+        self.assertIn(">TypeScript</text>", svgs["middle.svg"])
+
+    def test_duplicate_repo_across_user_and_extra_is_not_double_counted(self):
+        payload = copy.deepcopy(self.payload)
+        study_next = next(
+            repo
+            for repo in payload["data"]["user"]["repositories"]["nodes"]
+            if repo["name"] == "StudyNext"
+        )
+        duplicate = copy.deepcopy(study_next)
+        duplicate["nameWithOwner"] = "nerv-base/StudyNext"
+        duplicate["url"] = "https://github.com/nerv-base/StudyNext"
+        payload["data"]["extraRepo0"] = duplicate
+        payload["data"]["extraRepo1"] = None
+
+        snapshot = copy.deepcopy(payload)
+        extracted = gp.extract_user(payload)
+        self.assertEqual(payload, snapshot)
+        repos = gp.public_repos_from_user(extracted)
+        self.assertEqual(len(repos), 5)
+        self.assertEqual(
+            sum(size for repo in repos for _, size in gp.repo_languages(repo)),
+            10872,
+        )
+        self.assertEqual(sum(repo["stargazerCount"] for repo in repos), 28)
+
+        svgs = generate_svgs(payload)
+        self.assertIn("Followers 6 · Stars 28 · UTC+8", svgs["hero.svg"])
+        self.assertEqual(hero_repo_total(svgs["hero.svg"]), "5")
+        self.assertEqual(telemetry_value(svgs["telemetry.svg"], "STARS"), "28")
+        middle = svgs["middle.svg"]
+        self.assertIn("66%", middle)
+        self.assertIn("22%", middle)
+        self.assertIn("12%", middle)
+
+    def test_missing_extra_repo_is_ignored_gracefully(self):
+        payload = copy.deepcopy(self.payload)
+        user = payload["data"]["user"]
+        user["repositories"]["nodes"] = [
+            repo
+            for repo in user["repositories"]["nodes"]
+            if repo["name"] != "StudyNext"
+        ]
+        user["repositories"]["totalCount"] = len(user["repositories"]["nodes"])
+        payload["data"]["extraRepo0"] = None
+        payload["data"]["extraRepo1"] = None
+
+        extracted = gp.extract_user(payload)
+        self.assertNotIn(
+            "StudyNext",
+            {repo["name"] for repo in gp.public_repos_from_user(extracted)},
+        )
+
+        svgs = generate_svgs(payload)
+        self.assertEqual(set(svgs), set(EXPECTED_VIEWBOXES))
+        for text in svgs.values():
+            ET.fromstring(text)
+        self.assertIn("Followers 6 · Stars 25 · UTC+8", svgs["hero.svg"])
+        self.assertEqual(hero_repo_total(svgs["hero.svg"]), "4")
+        self.assertEqual(telemetry_value(svgs["telemetry.svg"], "STARS"), "25")
+        self.assertNotIn(">StudyNext</text>", svgs["card-1.svg"])
+        self.assertIn(">GZIST-DormSignin-Baiyun</text>", svgs["card-1.svg"])
+
+    def test_fallback_skips_profile_repo_before_other_public_repo(self):
+        payload = copy.deepcopy(self.payload)
+        user = payload["data"]["user"]
+        nodes = user["repositories"]["nodes"]
+        nodes[:] = [
+            repo
+            for repo in nodes
+            if repo["name"] not in {"VibeDeck", "GZIST-DormSignin-Baiyun"}
+        ]
+        nodes.extend(
+            [
+                make_repo(
+                    "xiaomai1011",
+                    5,
+                    "Python",
+                    [("Python", 100)],
+                    "2026-12-23T12:00:00Z",
+                ),
+                make_repo(
+                    "OtherPublic",
+                    6,
+                    "Rust",
+                    [("Rust", 100)],
+                    "2026-12-20T12:00:00Z",
+                ),
+            ]
+        )
+        user["repositories"]["totalCount"] = len(nodes)
+
+        views = gp.select_card_views(gp.public_repos_from_user(user))
+        self.assertEqual(views[2]["slot"], 3)
+        self.assertEqual(views[2]["name"], "OtherPublic")
+        self.assertNotEqual(views[2]["name"], "xiaomai1011")
+
+        svgs = generate_svgs(payload)
+        self.assertIn(">OtherPublic</text>", svgs["card-3.svg"])
+        self.assertNotIn(">xiaomai1011</text>", svgs["card-3.svg"])
+
+        nodes[:] = [repo for repo in nodes if repo["name"] != "OtherPublic"]
+        views_only_self = gp.select_card_views(
+            gp.public_repos_from_user(user), username="XiaoMai1011"
+        )
+        self.assertEqual(views_only_self[2]["name"], "xiaomai1011")
+
     def test_fallback_uses_latest_public_non_archived_non_fork(self):
         payload = copy.deepcopy(self.payload)
         nodes = payload["data"]["user"]["repositories"]["nodes"]
@@ -508,13 +798,18 @@ class ProfileGenerationTests(unittest.TestCase):
             self.assertIn(url, readme)
             positions.append(readme.index(url))
         self.assertEqual(positions, sorted(positions))
-        for repo_name in [
-            "StudyNext",
-            "GZIST-NetKeeper",
-            "VibeDeck",
-            "GZIST-Hotspot",
+        for repo_name, owner in [
+            ("StudyNext", "nerv-base"),
+            ("GZIST-NetKeeper", "xiaomai1011"),
+            ("VibeDeck", "nerv-base"),
+            ("GZIST-Hotspot", "xiaomai1011"),
         ]:
-            self.assertIn(f'href="https://github.com/xiaomai1011/{repo_name}"', readme)
+            self.assertIn(
+                f'href="https://github.com/{owner}/{repo_name}"',
+                readme,
+            )
+        self.assertNotIn('href="https://github.com/xiaomai1011/StudyNext"', readme)
+        self.assertNotIn('href="https://github.com/xiaomai1011/VibeDeck"', readme)
 
         workflow = (
             ROOT / ".github" / "workflows" / "update-profile.yml"

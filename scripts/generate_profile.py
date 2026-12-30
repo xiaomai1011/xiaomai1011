@@ -202,6 +202,16 @@ CARD_SPECS = [
     },
 ]
 
+EXTRA_PUBLIC_REPOS = (
+    ("nerv-base", "StudyNext"),
+    ("nerv-base", "VibeDeck"),
+)
+
+_EXTRA_REPO_ALIAS_QUERY = "\n".join(
+    f'  extraRepo{index}: repository(owner: "{owner}", name: "{name}") {{ ...RepoFields }}'
+    for index, (owner, name) in enumerate(EXTRA_PUBLIC_REPOS)
+)
+
 PROFILE_QUERY = """
 query Profile($login: String!) {
   user(login: $login) {
@@ -214,28 +224,7 @@ query Profile($login: String!) {
     repositories(first: 100, privacy: PUBLIC, orderBy: {field: UPDATED_AT, direction: DESC}, ownerAffiliations: OWNER) {
       totalCount
       nodes {
-        name
-        description
-        isPrivate
-        isFork
-        isArchived
-        stargazerCount
-        forkCount
-        updatedAt
-        url
-        primaryLanguage {
-          name
-          color
-        }
-        languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
-          edges {
-            size
-            node {
-              name
-              color
-            }
-          }
-        }
+        ...RepoFields
       }
     }
     contributionsCollection {
@@ -250,8 +239,35 @@ query Profile($login: String!) {
       }
     }
   }
+__EXTRA_REPO_ALIASES__
 }
-""".strip()
+
+fragment RepoFields on Repository {
+  name
+  nameWithOwner
+  description
+  isPrivate
+  isFork
+  isArchived
+  stargazerCount
+  forkCount
+  updatedAt
+  url
+  primaryLanguage {
+    name
+    color
+  }
+  languages(first: 10, orderBy: {field: SIZE, direction: DESC}) {
+    edges {
+      size
+      node {
+        name
+        color
+      }
+    }
+  }
+}
+""".strip().replace("__EXTRA_REPO_ALIASES__", _EXTRA_REPO_ALIAS_QUERY)
 
 
 def _xml_safe(value: object) -> str:
@@ -481,16 +497,119 @@ def sprite_to_svg_rects(
     return "".join(out)
 
 
+def _is_public_repository(repo: object) -> bool:
+    return isinstance(repo, dict) and not bool(repo.get("isPrivate", False))
+
+
+def _extra_repositories_from(container: object) -> list[dict]:
+    if not isinstance(container, dict):
+        return []
+    extras: list[dict] = []
+    for key, value in container.items():
+        if not isinstance(key, str) or key == "extraRepositories":
+            continue
+        if key.startswith("extraRepo"):
+            if isinstance(value, dict):
+                extras.append(value)
+            elif isinstance(value, list):
+                extras.extend(
+                    item for item in value if isinstance(item, dict)
+                )
+    if "extraRepositories" in container:
+        collection = container.get("extraRepositories")
+        if isinstance(collection, dict):
+            if any(
+                field in collection
+                for field in ("name", "nameWithOwner", "url", "isPrivate")
+            ):
+                extras.append(collection)
+            elif isinstance(collection.get("nodes"), list):
+                extras.extend(
+                    item
+                    for item in collection["nodes"]
+                    if isinstance(item, dict)
+                )
+            else:
+                for value in collection.values():
+                    if isinstance(value, dict):
+                        extras.append(value)
+                    elif isinstance(value, list):
+                        extras.extend(
+                            item for item in value if isinstance(item, dict)
+                        )
+        elif isinstance(collection, list):
+            extras.extend(
+                item for item in collection if isinstance(item, dict)
+            )
+    return extras
+
+
+def _repo_identity_keys(repo: dict) -> tuple[str, ...]:
+    keys: list[str] = []
+    name_with_owner = repo.get("nameWithOwner")
+    if isinstance(name_with_owner, str) and name_with_owner.strip():
+        normalized = name_with_owner.strip().casefold()
+        keys.append("nameWithOwner:" + normalized)
+        if "/" in normalized:
+            keys.append("name:" + normalized.rsplit("/", 1)[-1])
+    url = repo.get("url")
+    if isinstance(url, str) and url.strip():
+        normalized_url = url.strip().rstrip("/").casefold()
+        if normalized_url.endswith(".git"):
+            normalized_url = normalized_url[:-4]
+        keys.append("url:" + normalized_url)
+    name = repo.get("name")
+    if isinstance(name, str) and name.strip():
+        keys.append("name:" + name.strip().casefold())
+    return tuple(dict.fromkeys(keys))
+
+
+def _dedupe_public_repositories(repos: list[object]) -> list[dict]:
+    deduped: list[dict] = []
+    seen_keys: set[str] = set()
+    for repo in repos:
+        if not _is_public_repository(repo):
+            continue
+        assert isinstance(repo, dict)
+        keys = _repo_identity_keys(repo)
+        if keys and any(key in seen_keys for key in keys):
+            continue
+        if keys:
+            seen_keys.update(keys)
+        deduped.append(repo)
+    return deduped
+
+
+def _merge_extra_repositories(user: dict, extras: list[dict]) -> dict:
+    merged_user = dict(user)
+    repositories = user.get("repositories")
+    repositories_copy = (
+        dict(repositories) if isinstance(repositories, dict) else {}
+    )
+    nodes = repositories_copy.get("nodes")
+    candidates: list[object] = list(nodes) if isinstance(nodes, list) else []
+    candidates.extend(extras)
+    repositories_copy["nodes"] = _dedupe_public_repositories(candidates)
+    merged_user["repositories"] = repositories_copy
+    return merged_user
+
+
 def extract_user(payload: object) -> dict:
     if not isinstance(payload, dict):
         raise ValueError("Input JSON must be an object")
     data = payload.get("data")
     if isinstance(data, dict) and isinstance(data.get("user"), dict):
-        return data["user"]
+        return _merge_extra_repositories(
+            data["user"], _extra_repositories_from(data)
+        )
     if isinstance(payload.get("user"), dict):
-        return payload["user"]
+        return _merge_extra_repositories(
+            payload["user"], _extra_repositories_from(payload)
+        )
     if "repositories" in payload and "contributionsCollection" in payload:
-        return payload
+        return _merge_extra_repositories(
+            payload, _extra_repositories_from(payload)
+        )
     errors = payload.get("errors")
     if isinstance(errors, list) and errors:
         messages = []
@@ -543,13 +662,11 @@ def fetch_profile_data(username: str, token: str) -> dict:
 def public_repos_from_user(user: dict) -> list[dict]:
     repositories = user.get("repositories") or {}
     nodes = repositories.get("nodes") if isinstance(repositories, dict) else []
-    if not isinstance(nodes, list):
-        return []
-    return [
-        repo
-        for repo in nodes
-        if isinstance(repo, dict) and not bool(repo.get("isPrivate", False))
-    ]
+    candidates: list[object] = []
+    if isinstance(nodes, list):
+        candidates.extend(nodes)
+    candidates.extend(_extra_repositories_from(user))
+    return _dedupe_public_repositories(candidates)
 
 
 def repo_languages(repo: dict) -> list[tuple[str, int]]:
@@ -725,12 +842,16 @@ def _build_card_view(spec: dict, repo: dict | None, matched: bool) -> dict:
     }
 
 
-def select_card_views(public_repos: list[dict]) -> list[dict]:
+def select_card_views(
+    public_repos: list[dict],
+    username: str = DEFAULT_USERNAME,
+) -> list[dict]:
     ordered = sorted(
         public_repos,
         key=lambda repo: str(repo.get("updatedAt") or ""),
         reverse=True,
     )
+    self_name = str(username or "").casefold()
     used_ids: set[int] = set()
     assigned: dict[int, dict] = {}
     matched_flags = [False] * len(CARD_SPECS)
@@ -768,14 +889,20 @@ def select_card_views(public_repos: list[dict]) -> list[dict]:
         if index in assigned:
             continue
         for predicate in fallback_predicates:
-            for candidate in ordered:
-                if id(candidate) in used_ids:
-                    continue
-                if predicate(candidate):
-                    assigned[index] = candidate
-                    used_ids.add(id(candidate))
-                    break
-            if index in assigned:
+            candidates = [
+                candidate
+                for candidate in ordered
+                if id(candidate) not in used_ids and predicate(candidate)
+            ]
+            non_self = [
+                candidate
+                for candidate in candidates
+                if str(candidate.get("name") or "").casefold() != self_name
+            ]
+            pool = non_self or candidates
+            if pool:
+                assigned[index] = pool[0]
+                used_ids.add(id(pool[0]))
                 break
 
     return [
@@ -1773,7 +1900,7 @@ def generate_assets(
     public_repos = public_repos_from_user(user)
     metrics = build_metrics(user, public_repos)
     language_slots = build_language_slots(public_repos)
-    card_views = select_card_views(public_repos)
+    card_views = select_card_views(public_repos, username)
 
     assets = {
         "hero.svg": build_hero_svg(user, username, metrics, portrait_bytes),
