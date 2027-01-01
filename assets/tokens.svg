@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 156" width="860" height="156" role="img" aria-label="tokens.ci AI coding telemetry">
+<title>tokens.ci AI coding telemetry</title>
+<defs>
+<filter id="ledGlow" x="-150%" y="-150%" width="400%" height="400%">
+  <feGaussianBlur stdDeviation="1.8" result="blur"/>
+  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<clipPath id="tokClip"><rect x="24" y="2" width="812" height="152" rx="12"/></clipPath>
+<linearGradient id="tokBg" x1="0%" y1="0%" x2="100%" y2="100%">
+  <stop offset="0%" stop-color="#201b15"/>
+  <stop offset="100%" stop-color="#12100d"/>
+</linearGradient>
+<radialGradient id="tokWarm" cx="12%" cy="0%" r="70%">
+  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0.10"/>
+  <stop offset="100%" stop-color="#ff9f1c" stop-opacity="0"/>
+</radialGradient>
+<pattern id="tokDots" width="22" height="22" patternUnits="userSpaceOnUse">
+  <circle cx="1" cy="1" r="0.9" fill="#ffe09e" fill-opacity="0.05"/>
+</pattern>
+<linearGradient id="tokTopLine" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
+  <stop offset="18%" stop-color="#ffe09e" stop-opacity="0.16"/>
+  <stop offset="50%" stop-color="#fff6e5" stop-opacity="0.30"/>
+  <stop offset="82%" stop-color="#ffe09e" stop-opacity="0.16"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
+</linearGradient>
+<filter id="tokGlow" x="-50%" y="-50%" width="200%" height="200%">
+  <feGaussianBlur stdDeviation="3" result="blur"/>
+  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<style>
+.led-mint { animation: ledPulse 2.2s ease-in-out infinite; }
+.led-amber { animation: ledPulse 2.5s ease-in-out infinite 0.5s; }
+@keyframes ledPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.tok-flick { animation: tokFlick 3.8s ease-in-out infinite; }
+@keyframes tokFlick { 0%, 100% { opacity: 1; } 50% { opacity: 0.74; } }
+</style>
+<rect x="24" y="2" width="812" height="152" rx="12" fill="url(#tokBg)" stroke="rgba(255,224,158,0.12)" stroke-width="1"/>
+<g clip-path="url(#tokClip)">
+  <rect x="24" y="2" width="812" height="152" fill="url(#tokWarm)"/>
+  <rect x="24" y="2" width="812" height="152" fill="url(#tokDots)"/>
+</g>
+<line x1="24" y1="2.5" x2="836" y2="2.5" stroke="url(#tokTopLine)" stroke-width="1"/>
+
+<text x="46" y="26.3" fill="#ffae34" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.4">AI NEURAL TELEMETRY // TOKENS.CI</text>
+<circle class="led-mint" cx="630.7454" cy="23.2" r="2.1" fill="#38d9a9" filter="url(#ledGlow)"/>
+<text x="640.2" y="26.3" fill="#a99e8e" font-family="Courier New,ui-monospace,monospace" font-size="9.3" font-weight="700" letter-spacing="0.9">109 ACTIVE DAYS · LIVE SYNC</text>
+
+<g aria-label="TOKENS">
+  <rect x="46" y="58" width="1.5" height="46" fill="rgba(255,159,28,0.36)"/>
+  <text x="58" y="71" fill="#8b8072" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="1">TOKENS</text>
+  <text x="58" y="97" fill="#ffe09e" font-family="Courier New,ui-monospace,monospace" font-size="25" font-weight="700" filter="url(#tokGlow)">19.6B</text>
+</g>
+<g aria-label="COST">
+  <rect x="196" y="58" width="1.5" height="46" fill="rgba(255,159,28,0.36)"/>
+  <text x="208" y="71" fill="#8b8072" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="1">COST</text>
+  <text x="208" y="97" fill="#ff9f1c" font-family="Courier New,ui-monospace,monospace" font-size="25" font-weight="700" filter="url(#tokGlow)">$3.9K</text>
+</g>
+<g aria-label="RANK">
+  <rect x="342" y="58" width="1.5" height="46" fill="rgba(56,217,169,0.45)"/>
+  <text x="354" y="71" fill="#8b8072" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="1">RANK</text>
+  <text x="354" y="97" fill="#38d9a9" font-family="Courier New,ui-monospace,monospace" font-size="25" font-weight="700" filter="url(#tokGlow)">#481</text>
+</g>
+
+<text x="476" y="52" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="1">30D TOKEN PULSE</text>
+<text x="814" y="52" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="0.6" text-anchor="end">TODAY <tspan fill="#ffe09e" font-weight="700">170.0M · $33.9</tspan></text>
+<rect x="481.75" y="102.0" width="7.5" height="4.0" rx="2.2" fill="#24201a"/><rect class="tok-flick" style="animation-delay:0.09s" x="492.75" y="96.3" width="7.5" height="9.7" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:0.18s" x="503.75" y="94.4" width="7.5" height="11.6" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:0.27s" x="514.75" y="100.0" width="7.5" height="6.0" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:0.36s" x="525.75" y="93.6" width="7.5" height="12.4" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:0.45s" x="536.75" y="92.3" width="7.5" height="13.7" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:0.54s" x="547.75" y="95.1" width="7.5" height="10.9" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:0.63s" x="558.75" y="88.4" width="7.5" height="17.6" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:0.72s" x="569.75" y="100.0" width="7.5" height="6.0" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:0.81s" x="580.75" y="98.0" width="7.5" height="8.0" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:0.90s" x="591.75" y="80.3" width="7.5" height="25.7" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:0.99s" x="602.75" y="79.9" width="7.5" height="26.1" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:1.08s" x="613.75" y="89.5" width="7.5" height="16.5" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:1.17s" x="624.75" y="96.4" width="7.5" height="9.6" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:1.26s" x="635.75" y="83.2" width="7.5" height="22.8" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:1.35s" x="646.75" y="84.8" width="7.5" height="21.2" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:1.44s" x="657.75" y="64.0" width="7.5" height="42.0" rx="2.2" fill="#ffe09e"/><rect class="tok-flick" style="animation-delay:1.53s" x="668.75" y="93.5" width="7.5" height="12.5" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:1.62s" x="679.75" y="100.0" width="7.5" height="6.0" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:1.71s" x="690.75" y="100.0" width="7.5" height="6.0" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:1.80s" x="701.75" y="98.7" width="7.5" height="7.3" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:1.89s" x="712.75" y="89.8" width="7.5" height="16.2" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:1.98s" x="723.75" y="98.4" width="7.5" height="7.6" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:2.07s" x="734.75" y="95.2" width="7.5" height="10.8" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:2.16s" x="745.75" y="78.0" width="7.5" height="28.0" rx="2.2" fill="#ffe09e"/><rect class="tok-flick" style="animation-delay:2.25s" x="756.75" y="93.4" width="7.5" height="12.6" rx="2.2" fill="#ff9f1c"/><rect class="tok-flick" style="animation-delay:2.34s" x="767.75" y="99.6" width="7.5" height="6.4" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:2.43s" x="778.75" y="100.0" width="7.5" height="6.0" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:2.52s" x="789.75" y="100.0" width="7.5" height="6.0" rx="2.2" fill="#9a5c16"/><rect class="tok-flick" style="animation-delay:2.61s" x="800.75" y="98.6" width="7.5" height="7.4" rx="2.2" fill="#9a5c16"/>
+
+<line x1="46" y1="120" x2="814" y2="120" stroke="rgba(255,224,158,0.08)" stroke-width="1"/>
+<text x="46" y="139" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="10">@xiaomai1011 · 4,776 AI coding sessions</text>
+<text x="814" y="139" fill="#a99e8e" font-family="Courier New,ui-monospace,monospace" font-size="10" text-anchor="end">tokens.ci/u/xiaomai1011 ↗</text>
+</svg>

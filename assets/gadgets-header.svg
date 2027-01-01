@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 36" width="860" height="36" role="img" aria-label="Future gadgets selected works">
+<title>Future gadgets selected works</title>
+<defs>
+<linearGradient id="ghRule" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
+  <stop offset="22%" stop-color="#ffe09e" stop-opacity="0.20"/>
+  <stop offset="50%" stop-color="#ff9f1c" stop-opacity="0.34"/>
+  <stop offset="78%" stop-color="#ffe09e" stop-opacity="0.20"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
+</linearGradient>
+</defs>
+<rect x="24" y="8" width="812" height="1" fill="url(#ghRule)"/>
+<text x="24" y="30" fill="#ffae34" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.5">FUTURE GADGETS // SELECTED WORKS</text>
+<text x="836" y="30" fill="#8f8272" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.2" text-anchor="end">4 ACTIVE WORLDLINES</text>
+</svg>

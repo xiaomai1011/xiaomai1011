@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 36" width="184" height="36" role="img" aria-label="Send a D-Mail">
+<title>Send a D-Mail</title>
+<defs>
+<linearGradient id="pillBg" x1="0%" y1="0%" x2="100%" y2="100%">
+  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0.18"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0.08"/>
+</linearGradient>
+<filter id="dmailGlow" x="-150%" y="-150%" width="400%" height="400%">
+  <feGaussianBlur stdDeviation="2" result="blur"/>
+  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+</defs>
+<style>
+.dmail-ring { transform-box: fill-box; transform-origin: center; animation: dmailPing 1.9s ease-out infinite; }
+@keyframes dmailPing { 0% { transform: scale(1); opacity: 0.75; } 100% { transform: scale(3.2); opacity: 0; } }
+</style>
+<rect x="0.5" y="0.5" width="183" height="35" rx="18" fill="url(#pillBg)" stroke="rgba(255,180,70,0.44)" stroke-width="1"/>
+<circle class="dmail-ring" cx="45" cy="18" r="3.5" fill="none" stroke="#ff9f1c" stroke-width="1.4"/>
+<circle cx="45" cy="18" r="3.5" fill="#ff9f1c" filter="url(#dmailGlow)"/>
+<text x="57" y="22.4" fill="#ffe09e" font-family="Courier New,ui-monospace,monospace" font-size="11.8" font-weight="700" letter-spacing="0.3">Send a D-Mail</text>
+</svg>
