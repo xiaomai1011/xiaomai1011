@@ -28,22 +28,27 @@ DEFAULT_USERNAME = "xiaomai1011"
 DEFAULT_OUTPUT_DIR = "dist/assets"
 DEFAULT_PORTRAIT = "src/assets/kurisu_amadeus_256.png"
 
-CARD_BG = "#1b1916"
-CARD_INNER = "#14120f"
-BORDER = "rgba(255,224,158,0.20)"
-BORDER_HI = "rgba(255,159,28,0.44)"
-INK = "#fff6e5"
-SUB = "#a99e8e"
-GOLD = "#ffe09e"
 AMBER = "#ff9f1c"
-AMBER_BRIGHT = "#ffae34"
 MINT = "#38d9a9"
 
 NUM_SEGS = 8
 IDLE_TAIL = 10
 SNAKE_DURATION = 14.0
 
-LEVEL_COLORS = ["#221e19", "#5c3b14", "#a86214", "#ff9f1c", "#ffe09e"]
+LEVEL_COLORS = ["#1d1a16", "#5c3b14", "#a86214", "#ff9f1c", "#ffe09e"]
+
+CAMPUS_COPY_TERMS = (
+    "校园",
+    "学院",
+    "大学",
+    "宿舍",
+    "教务",
+    "学习通",
+    "雨课堂",
+    "MOOC",
+    "Canvas",
+    "校区",
+)
 
 SEG_SPECS = [
     ("#38d9a9", 11.4, -0.2),
@@ -178,11 +183,12 @@ CARD_SPECS = [
         "slot": 1,
         "name": "StudyNext",
         "worldline": "1.048596",
+        "subtitle": "nerv-base",
         "desc": [
-            "多平台聚合的本地优先 Windows 桌面学习工作台：",
-            "学习通 / 教务 / 雨课堂 / Canvas / MOOC / .ics。",
+            "多平台聚合的本地优先桌面学习工作台，",
+            "统一资料、任务与日程，支持本地数据与 .ics 订阅。",
         ],
-        "curated_pair": ("TypeScript", "Go"),
+        "tech_line": "TypeScript · Go",
         "wave": "M2,14 Q26,11 48,9 T86,5 T110,3",
         "wave_delay": "0s",
     },
@@ -190,11 +196,12 @@ CARD_SPECS = [
         "slot": 2,
         "name": "GZIST-NetKeeper",
         "worldline": "0.571024",
+        "subtitle": "Popular",
         "desc": [
-            "校园网 Dr.COM / eportal 自动登录保活工具，",
+            "网络自动登录与保活工具，",
             "掉线自动重连、开机自启、后台静默运行。",
         ],
-        "curated_pair": ("Go", "Popular"),
+        "tech_line": "Go",
         "wave": "M2,12 Q24,6 50,9 T86,4 T110,6",
         "wave_delay": "0.8s",
     },
@@ -202,11 +209,12 @@ CARD_SPECS = [
         "slot": 3,
         "name": "VibeDeck",
         "worldline": "1.130205",
+        "subtitle": "nerv-base",
         "desc": [
-            "把 GitHub 上的本地项目整理成一张",
-            "每天都能看一眼的项目甲板 · Go + MyGo。",
+            "把 GitHub 与本地项目整理成一张",
+            "每天都能扫一眼的项目甲板 · Go + MyGo。",
         ],
-        "curated_pair": ("Go", "TypeScript"),
+        "tech_line": "Go · TypeScript",
         "wave": "M2,15 Q26,12 52,8 T84,7 T110,4",
         "wave_delay": "1.5s",
     },
@@ -214,11 +222,12 @@ CARD_SPECS = [
         "slot": 4,
         "name": "GZIST-Hotspot",
         "worldline": "0.409420",
+        "subtitle": None,
         "desc": [
-            "校园网有线转热点一键开关与防断网工具，",
+            "有线转热点一键开关与防断网工具，",
             "网卡自适应 + Wi-Fi Direct 排障手册。",
         ],
-        "curated_pair": ("Go", "PowerShell"),
+        "tech_line": "Go · PowerShell",
         "wave": "M2,13 Q22,11 46,11 T82,7 T110,5",
         "wave_delay": "2.1s",
     },
@@ -496,6 +505,10 @@ def sprite_to_svg_rects(
     oy: float = 0,
     palette: dict[str, str] | None = None,
 ) -> str:
+    def num(value: float) -> str:
+        text = f"{value:.2f}".rstrip("0").rstrip(".")
+        return text or "0"
+
     colors = PIXEL_PALETTE if palette is None else palette
     out: list[str] = []
     for y, row in enumerate(rows):
@@ -515,7 +528,7 @@ def sprite_to_svg_rects(
             rw = (x2 - x) * scale
             rh = scale
             out.append(
-                f'<rect x="{rx}" y="{ry}" width="{rw}" height="{rh}" fill="{color}"/>'
+                f'<rect x="{num(rx)}" y="{num(ry)}" width="{num(rw)}" height="{num(rh)}" fill="{color}"/>'
             )
             x = x2
     return "".join(out)
@@ -791,42 +804,21 @@ def build_language_slots(public_repos: list[dict]) -> list[dict]:
     return buckets
 
 
-def _card_tech_text(
-    spec: dict,
-    repo: dict,
-    matched: bool,
-    stars: int,
-) -> str:
-    languages = repo_languages(repo)
-    language_names = [name for name, _ in languages]
+def _language_line(repo: dict, languages: list[tuple[str, int]]) -> str:
     primary = primary_language(repo, languages)
+    for name, _ in languages:
+        if name != primary:
+            return f"{primary} · {name}"
+    return primary
 
-    if matched and spec["slot"] == 2 and primary == "Go":
-        return f"Go · Popular ★{stars}"
 
-    if matched and spec.get("curated_pair"):
-        first, second = spec["curated_pair"]
-        if primary != first:
-            candidates = [primary]
-            if second in language_names and second != primary:
-                candidates.append(second)
-            else:
-                for name in language_names:
-                    if name != primary:
-                        candidates.append(name)
-                        break
-            return " · ".join(candidates[:2])
-        if second in language_names or not language_names:
-            return f"{first} · {second}"
-        for name in language_names:
-            if name != first:
-                return f"{first} · {name}"
-        return first
-
-    if language_names:
-        other = next((name for name in language_names if name != primary), None)
-        return f"{primary} · {other}" if other else primary
-    return primary or "PUBLIC"
+def _public_description(value: object) -> str:
+    text = _xml_safe(value).strip()
+    if not text:
+        return "新世界线正在收束，等待下一台未来道具启动。"
+    if any(term in text for term in CAMPUS_COPY_TERMS):
+        return "开源项目，持续迭代中，欢迎在 GitHub 查看源码与更新。"
+    return text
 
 
 def _build_card_view(spec: dict, repo: dict | None, matched: bool) -> dict:
@@ -835,6 +827,7 @@ def _build_card_view(spec: dict, repo: dict | None, matched: bool) -> dict:
             "slot": spec["slot"],
             "worldline": spec["worldline"],
             "name": f"Future Gadget {spec['slot']:02d}",
+            "subtitle": None,
             "stars": 0,
             "description": ["新世界线正在收束，", "等待下一台未来道具启动。"],
             "tech": "PUBLIC · OPEN SOURCE",
@@ -844,23 +837,26 @@ def _build_card_view(spec: dict, repo: dict | None, matched: bool) -> dict:
 
     stars = max(0, safe_int(repo.get("stargazerCount", repo.get("stars", 0)), 0))
     raw_name = str(repo.get("name") or spec["name"])
-    display_name = ellipsize_text(raw_name, 220, 13.5, mono=False, bold=True)
-    tech = _card_tech_text(spec, repo, matched, stars)
-    tech = ellipsize_text(tech, 270, 10.0, mono=True)
-
+    display_name = ellipsize_text(raw_name, 250, 14.5, mono=False, bold=True)
+    languages = repo_languages(repo)
     if matched:
+        subtitle = spec.get("subtitle")
+        tech = str(spec.get("tech_line") or _language_line(repo, languages))
         description = list(spec["desc"])
     else:
-        raw_description = repo.get("description") or "新世界线正在收束，等待下一台未来道具启动。"
-        description = wrap_two_lines(raw_description, 382, 11.4, mono=False)
+        subtitle = None
+        tech = _language_line(repo, languages)
+        raw_description = _public_description(repo.get("description"))
+        description = wrap_two_lines(raw_description, 390, 11.4, mono=False)
 
     return {
         "slot": spec["slot"],
         "worldline": spec["worldline"],
         "name": display_name,
+        "subtitle": subtitle,
         "stars": stars,
         "description": description,
-        "tech": tech,
+        "tech": ellipsize_text(tech, 350, 10.0, mono=True),
         "wave": spec["wave"],
         "wave_delay": spec["wave_delay"],
     }
@@ -1147,11 +1143,16 @@ def build_snake_plan(grid: list[list[int]]) -> dict:
     }
 
 
-def build_snake_path(
-    grid: list[list[int]],
-) -> tuple[list[tuple[int, int]], dict[tuple[int, int], int]]:
-    plan = build_snake_plan(grid)
-    return plan["board_path"], plan["eaten_t"]
+def count_to_level(count: int) -> int:
+    if count <= 0:
+        return 0
+    if count == 1:
+        return 1
+    if count <= 3:
+        return 2
+    if count <= 6:
+        return 3
+    return 4
 
 
 def _led(cx: float, cy: float, color: str, cls: str, r: float = 2.4) -> str:
@@ -1198,91 +1199,176 @@ def _common_led_filter() -> str:
 """.strip()
 
 
-def build_hero_svg(
-    user: dict,
+def _nixie_group(digits: list[str], cls: str, color: str) -> str:
+    parts: list[str] = []
+    for index, ch in enumerate(digits):
+        tx = 332 + index * 64
+        if ch == ".":
+            parts.append(
+                f'<circle cx="{tx + 28}" cy="84" r="3.6" fill="{color}"/>'
+            )
+        else:
+            parts.append(
+                f'<text x="{tx + 28}" y="91" text-anchor="middle">{ch}</text>'
+            )
+    return (
+        f'<g class="{cls}" fill="{color}" filter="url(#nxGlow)" '
+        f'font-family="Courier New,monospace" font-size="34" font-weight="700">'
+        f"{''.join(parts)}</g>"
+    )
+
+
+def build_top_svg(
     username: str,
     metrics: dict,
     portrait_bytes: bytes,
+    language_slots: list[dict],
 ) -> str:
     portrait_b64 = base64.b64encode(portrait_bytes).decode("ascii")
     followers = metrics["followers"]
     pub_stars = metrics["public_stars"]
     pub_repo_total = metrics["public_repo_total"]
-    safe_user = _text(username)
+    safe_user = _text(ellipsize_text(username, 300, 30, mono=False, bold=True))
 
     dialogue_line = f"信号正常。欢迎来到 {username} 的实验室……"
-    if estimate_text_width(dialogue_line, 10.6, mono=False) > 255:
-        fitted_user = ellipsize_text(username, 120, 10.6, mono=False)
+    if estimate_text_width(dialogue_line, 9.6, mono=False) > 246:
+        fitted_user = ellipsize_text(username, 120, 9.6, mono=False)
         dialogue_line = f"信号正常。欢迎来到 {fitted_user} 的实验室……"
 
-    title_text = f"Hi, I'm {username}"
-    stamp_x = min(
-        700.0,
-        324.0 + estimate_text_width(title_text, 24, mono=False, bold=True) + 10.0,
+    title_prefix = "Hi, I'm "
+    name_x = 332.0 + estimate_text_width(title_prefix, 30, mono=False, bold=True)
+
+    tube_parts: list[str] = []
+    for index in range(8):
+        tx = 332 + index * 64
+        tube_parts.append(
+            f'<rect x="{tx}" y="48" width="56" height="70" rx="12" '
+            f'fill="url(#tubeBg)" stroke="url(#tubeRim)" stroke-width="1"/>'
+            f'<rect x="{tx + 4}" y="52" width="48" height="62" rx="9" '
+            f'fill="url(#tubeMesh)" opacity="0.32"/>'
+            f'<ellipse cx="{tx + 28}" cy="82" rx="18" ry="21" fill="#ff8c1a" opacity="0.14"/>'
+            f'<path d="M{tx + 11},56 Q{tx + 8},82 {tx + 12},110" fill="none" '
+            f'stroke="#fff6e5" stroke-opacity="0.16" stroke-width="2" stroke-linecap="round"/>'
+            f'<line x1="{tx + 14}" y1="116" x2="{tx + 42}" y2="116" '
+            f'stroke="#6d5130" stroke-width="2" stroke-linecap="round"/>'
+        )
+
+    language_rows: list[str] = []
+    bar_grads = ["barA", "barB", "barC"]
+    for index, slot in enumerate(language_slots[:3]):
+        pct = max(0, min(100, safe_int(slot.get("pct"), 0)))
+        label = _text(
+            ellipsize_text(slot.get("label") or "Other", 100, 10.2, mono=True)
+        )
+        track_y = 347.0 + index * 17.0
+        bar_width = 252.0 * pct / 100.0
+        fill_rect = ""
+        if pct > 0:
+            fill_rect = (
+                f'<rect class="bar-breathe" x="544" y="{track_y:.1f}" '
+                f'width="{bar_width:.2f}" height="5.5" rx="2.75" '
+                f'fill="url(#{bar_grads[index]})" '
+                f'style="animation-delay:{index * 0.4:.1f}s"/>'
+            )
+        language_rows.append(
+            f'<text x="440" y="{track_y + 8.0:.1f}" fill="#e6dac6" '
+            f'font-family="Courier New,ui-monospace,monospace" font-size="10.2">{label}</text>'
+            f'<rect x="544" y="{track_y:.1f}" width="252" height="5.5" rx="2.75" '
+            f'fill="rgba(255,224,158,0.08)"/>'
+            f"{fill_rect}"
+            f'<text x="836" y="{track_y + 8.0:.1f}" fill="#a99e8e" text-anchor="end" '
+            f'font-family="Courier New,ui-monospace,monospace" font-size="9.6">{pct}%</text>'
+        )
+
+    inventory = [
+        ("METAL UPA", METAL_UPA, "icon-glint", 440),
+        ("BANANA", GEL_BANANA, "icon-wiggle", 532),
+        ("LABMEM", LABMEM_PIN, "", 620),
+        ("DR PEPPER", DR_PEPPER, "", 702),
+    ]
+    inventory_markup: list[str] = []
+    for label, matrix, anim_class, bx in inventory:
+        rects = sprite_to_svg_rects(matrix, scale=1.25, ox=bx, oy=397)
+        inventory_markup.append(
+            f'<g class="{anim_class}" shape-rendering="crispEdges">{rects}</g>'
+            f'<text x="{bx + 25}" y="414" fill="#9c9182" '
+            f'font-family="Courier New,ui-monospace,monospace" font-size="8.6">{label}</text>'
+        )
+
+    phonewave_pixels = sprite_to_svg_rects(
+        PHONEWAVE_SPRITE,
+        scale=2.4,
+        ox=343,
+        oy=352,
+        palette=PHONEWAVE_PALETTE,
     )
 
     style = (
         _common_led_style()
         + """
-.g-cw { transform-box: fill-box; transform-origin: center; animation: spinCW 36s linear infinite; }
-.g-ccw { transform-box: fill-box; transform-origin: center; animation: spinCCW 23s linear infinite; }
-@keyframes spinCW { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-@keyframes spinCCW { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
-.crt-beam { animation: beamSweep 5s linear infinite; }
-@keyframes beamSweep { 0% { transform: translateY(-30px); } 100% { transform: translateY(264px); } }
-.nw-line { stroke-dasharray: 84; stroke-dashoffset: 84; animation: nwDraw 2.3s linear infinite; }
-@keyframes nwDraw { 0% { stroke-dashoffset: 84; opacity: 0.2; } 55% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -84; opacity: 0.2; } }
-.crt-kurisu { animation: kFloat 3.4s ease-in-out infinite; }
+.crt-beam { animation: crtSweep 5.5s linear infinite; }
+@keyframes crtSweep { 0% { transform: translateY(-32px); } 100% { transform: translateY(272px); } }
+.crt-kurisu { animation: kFloat 3.8s ease-in-out infinite; }
 @keyframes kFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-3px); } }
-.eq-bar { transform-box: fill-box; transform-origin: 50% 100%; animation: eqJump 0.5s steps(4, end) infinite alternate; }
-@keyframes eqJump { 0% { transform: scaleY(0.18); } 100% { transform: scaleY(1); } }
-.vn-tri { animation: triBlink 0.9s steps(2, start) infinite; }
-@keyframes triBlink { to { visibility: hidden; } }
 .rs-a { animation: rsA 8.5s steps(1, end) infinite; }
 .rs-b { animation: rsB 8.5s steps(1, end) infinite; }
 @keyframes rsA { 0%, 78%, 85%, 88%, 100% { opacity: 1; } 79%, 84%, 86%, 87% { opacity: 0; } }
 @keyframes rsB { 0%, 78%, 85%, 88%, 100% { opacity: 0; } 79%, 84%, 86%, 87% { opacity: 0.98; } }
+.vn-tri { animation: triBlink 0.9s steps(2, start) infinite; }
+@keyframes triBlink { to { visibility: hidden; } }
 .cur { animation: curBlink 1s steps(2, start) infinite; }
 @keyframes curBlink { to { visibility: hidden; } }
+.pw-float { animation: pwBob 2.8s ease-in-out infinite; }
+@keyframes pwBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2.5px); } }
+.bar-breathe { animation: barBreathe 3.6s ease-in-out infinite; }
+@keyframes barBreathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.84; } }
+.icon-glint { animation: iconGlint 3.4s ease-in-out infinite; }
+@keyframes iconGlint { 0%, 82%, 100% { filter: brightness(1); } 90% { filter: brightness(1.55) drop-shadow(0 0 4px #ffe09e); } }
+.icon-wiggle { transform-box: fill-box; transform-origin: center; animation: iconWiggle 2.6s steps(2, end) infinite; }
+@keyframes iconWiggle { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-6deg); } }
 """.strip()
     )
 
     defs = (
         _common_led_filter()
         + """
-<clipPath id="heroClip"><rect x="0" y="0" width="860" height="284" rx="10"/></clipPath>
-<clipPath id="crtClip"><rect x="14" y="15" width="292" height="254" rx="8"/></clipPath>
-<clipPath id="dlgClip"><rect x="22" y="205" width="276" height="56" rx="5"/></clipPath>
-<linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
-  <stop offset="0%" stop-color="#191714"/>
-  <stop offset="56%" stop-color="#221e19"/>
-  <stop offset="100%" stop-color="#261e16"/>
+<clipPath id="canvasClip"><path d="M14 0 H846 Q860 0 860 14 V478 H0 V14 Q0 0 14 0 Z"/></clipPath>
+<linearGradient id="canvasBg" x1="0%" y1="0%" x2="0%" y2="100%">
+  <stop offset="0%" stop-color="#131210"/>
+  <stop offset="45%" stop-color="#0f0f0e"/>
+  <stop offset="100%" stop-color="#0d1117"/>
 </linearGradient>
-<linearGradient id="heroTopLine" x1="0%" y1="0%" x2="100%" y2="0%">
-  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0.15"/>
-  <stop offset="35%" stop-color="#ff9f1c" stop-opacity="1"/>
-  <stop offset="68%" stop-color="#ffe09e" stop-opacity="1"/>
-  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0.12"/>
-</linearGradient>
-<radialGradient id="crtBg" cx="50%" cy="38%" r="70%">
-  <stop offset="0%" stop-color="#251f18"/>
-  <stop offset="68%" stop-color="#14110e"/>
-  <stop offset="100%" stop-color="#0c0a08"/>
+<radialGradient id="ambientAmber" cx="50%" cy="50%" r="50%">
+  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0.12"/>
+  <stop offset="100%" stop-color="#ff9f1c" stop-opacity="0"/>
 </radialGradient>
-<linearGradient id="beamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+<radialGradient id="ambientGold" cx="50%" cy="50%" r="50%">
+  <stop offset="0%" stop-color="#ffe09e" stop-opacity="0.07"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
+</radialGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+  <circle cx="1" cy="1" r="0.9" fill="#ffe09e" fill-opacity="0.065"/>
+</pattern>
+<linearGradient id="dotFade" x1="0%" y1="0%" x2="0%" y2="100%">
+  <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+  <stop offset="55%" stop-color="#ffffff" stop-opacity="0.55"/>
+  <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+</linearGradient>
+<mask id="dotsMask"><rect width="860" height="478" fill="url(#dotFade)"/></mask>
+<linearGradient id="fadeRule" x1="0%" y1="0%" x2="100%" y2="0%">
   <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
-  <stop offset="50%" stop-color="#ffe09e" stop-opacity="0.07"/>
+  <stop offset="22%" stop-color="#ffe09e" stop-opacity="0.20"/>
+  <stop offset="50%" stop-color="#ff9f1c" stop-opacity="0.34"/>
+  <stop offset="78%" stop-color="#ffe09e" stop-opacity="0.20"/>
   <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
 </linearGradient>
-<pattern id="scanDark" width="4" height="4" patternUnits="userSpaceOnUse">
-  <rect x="0" y="2" width="4" height="2" fill="#000000" fill-opacity="0.28"/>
-</pattern>
-<pattern id="scanFront" width="4" height="4" patternUnits="userSpaceOnUse">
-  <rect x="0" y="2" width="4" height="2" fill="#000000" fill-opacity="0.05"/>
-</pattern>
-<filter id="rsGlow" x="-40%" y="-40%" width="180%" height="180%">
-  <feGaussianBlur stdDeviation="2.4" result="blur"/>
-  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+<linearGradient id="nameGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#fff6e5"/>
+  <stop offset="55%" stop-color="#ffe09e"/>
+  <stop offset="100%" stop-color="#ffae34"/>
+</linearGradient>
+<filter id="crtShadow" x="-30%" y="-30%" width="160%" height="170%">
+  <feGaussianBlur stdDeviation="7"/>
 </filter>
 <filter id="portraitGlow" x="-15%" y="-15%" width="130%" height="130%">
   <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="blur"/>
@@ -1290,293 +1376,149 @@ def build_hero_svg(
   <feComposite in="color" in2="blur" operator="in" result="shadow"/>
   <feMerge><feMergeNode in="shadow"/><feMergeNode in="SourceGraphic"/></feMerge>
 </filter>
-""".strip()
-    )
-
-    tubes = []
-    for i in range(8):
-        tube_x = 338 + i * 52
-        tubes.append(
-            f'<rect x="{tube_x}" y="49" width="44" height="50" rx="7" '
-            f'fill="#20160f" stroke="#6c4e2e" stroke-width="1.1"/>'
-            f'<rect x="{tube_x + 6}" y="54" width="5" height="39" rx="2.5" '
-            f'fill="#ffffff" opacity="0.04"/>'
-        )
-
-    digit_xs = [360, 464, 516, 568, 620, 672, 724]
-    steins_digits = ["1", "0", "4", "8", "5", "9", "6"]
-    alpha_digits = ["0", "5", "7", "1", "0", "2", "4"]
-
-    steins_text = "".join(
-        f'<text x="{x}" y="85">{digit}</text>'
-        for x, digit in zip(digit_xs, steins_digits)
-    )
-    alpha_text = "".join(
-        f'<text x="{x}" y="85">{digit}</text>'
-        for x, digit in zip(digit_xs, alpha_digits)
-    )
-
-    body = f"""
-<desc>Reading Steiner divergence meter: 1.048596 / 0.571024.</desc>
-<g clip-path="url(#heroClip)">
-  <rect x="0" y="0" width="860" height="284" fill="url(#heroBg)"/>
-  <rect x="0" y="0" width="860" height="2" fill="url(#heroTopLine)"/>
-  <g transform="translate(667 156)" opacity="0.20">
-    <g class="g-cw" stroke="#ff9f1c" fill="none">
-      <circle cx="150" cy="104" r="56" stroke-width="9" stroke-dasharray="9 6.6"/>
-      <circle cx="150" cy="104" r="49" stroke-width="3"/>
-      <circle cx="150" cy="104" r="24" stroke-width="2"/>
-    </g>
-    <g class="g-ccw" stroke="#ffe09e" fill="none">
-      <circle cx="64" cy="128" r="34" stroke-width="7" stroke-dasharray="8 6.3"/>
-      <circle cx="64" cy="128" r="28" stroke-width="2.5"/>
-    </g>
-  </g>
-</g>
-
-<rect x="14" y="15" width="292" height="254" rx="8" fill="url(#crtBg)"/>
-<g clip-path="url(#crtClip)">
-  <g fill="#5e4d3a" opacity="0.32">
-    <rect x="24" y="53" width="52" height="5"/>
-    <rect x="24" y="64" width="52" height="5"/>
-    <rect x="24" y="75" width="52" height="5"/>
-    <rect x="24" y="86" width="52" height="5"/>
-    <rect x="240" y="51" width="56" height="122" fill="#3a2f24"/>
-    <rect x="246" y="61" width="11" height="26"/>
-    <rect x="261" y="67" width="10" height="20"/>
-  </g>
-  <rect x="14" y="15" width="292" height="254" fill="url(#scanDark)"/>
-
-  <image class="crt-kurisu" x="61" y="43" width="198" height="198"
-         href="data:image/png;base64,{portrait_b64}"
-         preserveAspectRatio="xMidYMid meet" style="image-rendering:auto"
-         filter="url(#portraitGlow)"/>
-
-  <rect class="crt-beam" x="14" y="15" width="292" height="26" fill="url(#beamGrad)"/>
-  <rect x="14" y="15" width="292" height="254" fill="url(#scanFront)"/>
-
-  <rect x="24" y="24" width="126" height="18" rx="4" fill="rgba(16,13,10,0.90)" stroke="#574430" stroke-width="1"/>
-  {_led(33, 33, AMBER, "led-amber", 2.3)}
-  <text x="39" y="36.4" fill="#fff5e1" font-family="'Courier New',ui-monospace,monospace" font-size="9.2" font-weight="700">AMADEUS [KURISU]</text>
-
-  <rect x="210" y="24" width="86" height="18" rx="4" fill="rgba(16,13,10,0.90)" stroke="rgba(255,224,158,0.42)" stroke-width="1"/>
-  {_led(219, 33, MINT, "led-mint", 2.3)}
-  <text x="225" y="36.4" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="9.2" font-weight="700">SYNC 99.8%</text>
-
-  <g transform="translate(236 49)">
-    <polyline class="nw-line" points="0,9 14,9 19,2 25,16 31,5 36,9 60,9" fill="none" stroke="#38d9a9" stroke-width="1.5"/>
-  </g>
-
-  <rect class="eq-bar" x="26" y="176" width="3" height="22" rx="1" fill="#ff9f1c" style="animation-duration:0.50s;animation-delay:0s;"/>
-  <rect class="eq-bar" x="32" y="176" width="3" height="22" rx="1" fill="#ffe09e" style="animation-duration:0.40s;animation-delay:0.10s;"/>
-  <rect class="eq-bar" x="38" y="176" width="3" height="22" rx="1" fill="#ff9f1c" style="animation-duration:0.62s;animation-delay:0.20s;"/>
-  <rect class="eq-bar" x="44" y="176" width="3" height="22" rx="1" fill="#ffe09e" style="animation-duration:0.46s;animation-delay:0.06s;"/>
-  <rect class="eq-bar" x="50" y="176" width="3" height="22" rx="1" fill="#38d9a9" style="animation-duration:0.56s;animation-delay:0.16s;"/>
-  <rect class="eq-bar" x="56" y="176" width="3" height="22" rx="1" fill="#ff9f1c" style="animation-duration:0.42s;animation-delay:0.25s;"/>
-
-  <rect x="22" y="205" width="276" height="56" rx="5" fill="rgba(13,11,9,0.92)" stroke="#4a3b2a" stroke-width="1"/>
-  <g clip-path="url(#dlgClip)">
-    <rect x="22" y="205" width="3" height="56" fill="#ff9f1c"/>
-  </g>
-  <text x="32" y="220" fill="#fff6e5" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="10.6">{_text(dialogue_line)}</text>
-  <text x="32" y="234" fill="#fff6e5" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="10.6">别随便叫我助手！</text>
-  <text x="32" y="250" fill="#ffae34" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="9.1">信号は正常よ。……助手って呼ぶな！</text>
-  <text class="vn-tri" x="289" y="250" fill="#ffe09e" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="9.1" text-anchor="end">▼</text>
-</g>
-<rect x="18" y="19" width="284" height="246" rx="6" fill="none" stroke="#ffa82c" stroke-opacity="0.10" stroke-width="8" clip-path="url(#crtClip)"/>
-<rect x="14" y="15" width="292" height="254" rx="8" fill="none" stroke="#594631" stroke-width="1.5"/>
-
-<text x="324" y="27" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="10.5" font-weight="700" letter-spacing="0.4">WORLDLINE DIVERGENCE // 未来道具研究所</text>
-{_led(767, 23.5, MINT, "led-mint", 2.5)}
-<text x="844" y="27" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="10.5" font-weight="700" text-anchor="end">STEINS GATE</text>
-
-<rect x="324" y="38" width="520" height="72" rx="7" fill="#13100d" stroke="#684d2c" stroke-width="1.4"/>
-{''.join(tubes)}
-<g class="rs-a" filter="url(#rsGlow)" fill="#ffb84d" font-family="'Courier New',monospace" font-size="33" font-weight="700" text-anchor="middle">
-  {steins_text}<circle cx="412" cy="85" r="3.4"/>
-</g>
-<g class="rs-b" filter="url(#rsGlow)" fill="#ff7315" font-family="'Courier New',monospace" font-size="33" font-weight="700" text-anchor="middle">
-  {alpha_text}<circle cx="412" cy="85" r="3.4"/>
-</g>
-<text x="792" y="72" fill="#fff6e5" font-family="ui-monospace,monospace" font-size="18" font-weight="800" text-anchor="middle">{pub_repo_total}</text>
-<text x="792" y="90" fill="#ffe09e" font-family="ui-monospace,monospace" font-size="9.5" font-weight="700" text-anchor="middle">REPOS</text>
-
-<text x="324" y="158" fill="#fff6e5" font-family="'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="24" font-weight="800" aria-label="{_attr(title_text)}">Hi, I'm <tspan fill="#ffe09e">{safe_user}</tspan></text>
-<rect x="{stamp_x:.1f}" y="137" width="138" height="22" rx="4" fill="rgba(255,159,28,0.14)" stroke="rgba(255,159,28,0.44)" stroke-width="1"/>
-<text x="{stamp_x + 69:.1f}" y="152" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="700" text-anchor="middle">FUTURE GADGET LAB</text>
-<text x="324" y="182" fill="#d6cab8" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="13.5">AI 全栈开发者 · Steins Gate 爱好者</text>
-
-<line x1="324" y1="242" x2="844" y2="242" stroke="rgba(255,224,158,0.20)" stroke-width="1" stroke-dasharray="4 4"/>
-<text x="324" y="260" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="12" font-weight="700">> EL PSY CONGROO.</text>
-<rect class="cur" x="454" y="249" width="8" height="13" fill="#ffe09e"/>
-<text x="844" y="260" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="11" text-anchor="end">Followers {followers} · Stars {pub_stars} · UTC+8</text>
-
-<rect x="0.5" y="0.5" width="859" height="283" rx="10" fill="none" stroke="rgba(255,224,158,0.20)" stroke-width="1"/>
-""".strip()
-
-    return _wrap_svg(
-        860,
-        284,
-        body,
-        defs=defs,
-        style=style,
-        label="Steins Gate Profile Hero",
-    )
-
-
-def build_middle_svg(
-    username: str,
-    language_slots: list[dict],
-) -> str:
-    safe_user = _text(username)
-    slot_colors = [GOLD, AMBER, MINT]
-    slot_ys = [41.5, 58.5, 75.5]
-    text_ys = [49.0, 66.0, 83.0]
-
-    segment_markup: list[str] = []
-    for row_index, (slot, color, bar_y, text_y) in enumerate(
-        zip(language_slots, slot_colors, slot_ys, text_ys)
-    ):
-        label = _text(slot["label"])
-        pct = safe_int(slot["pct"], 0)
-        filled = max(0, min(10, safe_int(slot["filled"], 0)))
-        segment_markup.append(
-            f'<text x="449.5" y="{text_y:.1f}" fill="#fff6e5" '
-            f'font-family="\'Courier New\',ui-monospace,monospace" font-size="11" font-weight="600">{label}</text>'
-        )
-        for i in range(10):
-            seg_x = 549.5 + i * (23.25 + 2.5)
-            if i < filled:
-                delay = i * 0.09 + row_index * 0.16
-                segment_markup.append(
-                    f'<rect class="seg-on" x="{seg_x:.2f}" y="{bar_y:.1f}" width="23.25" height="7" rx="1.5" '
-                    f'fill="{color}" style="animation-delay:{delay:.2f}s;"/>'
-                )
-            else:
-                segment_markup.append(
-                    f'<rect x="{seg_x:.2f}" y="{bar_y:.1f}" width="23.25" height="7" rx="1.5" fill="#2b2721"/>'
-                )
-        segment_markup.append(
-            f'<text x="846.5" y="{text_y:.1f}" fill="#a99e8e" '
-            f'font-family="\'Courier New\',ui-monospace,monospace" font-size="10.5" text-anchor="end">{pct}%</text>'
-        )
-
-    sprites = [
-        ("METAL UPA", METAL_UPA, "glint-icon"),
-        ("GEL-BANANA", GEL_BANANA, "wiggle-icon"),
-        ("LABMEM PIN", LABMEM_PIN, ""),
-        ("DR PEPPER", DR_PEPPER, ""),
-    ]
-    badge_markup: list[str] = []
-    badge_w = 94.75
-    for index, (label, matrix, anim_class) in enumerate(sprites):
-        bx = 449.5 + index * (badge_w + 6.0)
-        center_x = bx + badge_w / 2.0
-        icon_x = bx + (badge_w - 32.0) / 2.0
-        rects = sprite_to_svg_rects(matrix, scale=2)
-        badge_markup.append(
-            f'<rect x="{bx:.2f}" y="104" width="{badge_w:.2f}" height="62" rx="6" '
-            f'fill="#14120f" stroke="#3b3124" stroke-width="1"/>'
-            f'<g transform="translate({icon_x:.2f} 109)">'
-            f'<g class="{anim_class}" shape-rendering="crispEdges">{rects}</g>'
-            f"</g>"
-            f'<text x="{center_x:.2f}" y="157" fill="#a99e8e" '
-            f'font-family="\'Courier New\',ui-monospace,monospace" font-size="8.6" text-anchor="middle">{label}</text>'
-        )
-
-    phonewave_pixels = sprite_to_svg_rects(
-        PHONEWAVE_SPRITE,
-        scale=3.0,
-        ox=347.5,
-        oy=89.0,
-        palette=PHONEWAVE_PALETTE,
-    )
-
-    style = (
-        _common_led_style()
-        + """
-.ibn-sweep { animation: ibnSweep 5.6s linear infinite; }
-@keyframes ibnSweep { 0% { transform: translateY(-28px); } 100% { transform: translateY(165px); } }
-.seg-on { animation: segShimmer 3.4s ease-in-out infinite; }
-@keyframes segShimmer { 0%, 72%, 100% { filter: brightness(1); } 84% { filter: brightness(1.42); } }
-.glint-icon { animation: uGlint 3.4s ease-in-out infinite; }
-@keyframes uGlint { 0%, 82%, 100% { filter: brightness(1); } 90% { filter: brightness(1.55) drop-shadow(0 0 4px #ffe09e); } }
-.wiggle-icon { transform-box: fill-box; transform-origin: center; animation: bWig 2.6s steps(2, end) infinite; }
-@keyframes bWig { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-6deg); } }
-.pw-bob { animation: pwBob 2.8s ease-in-out infinite; }
-@keyframes pwBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2px); } }
-""".strip()
-    )
-
-    defs = (
-        _common_led_filter()
-        + """
-<clipPath id="ibnClip"><rect x="0.5" y="0.5" width="423" height="177" rx="9"/></clipPath>
-<linearGradient id="ibnBeamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+<radialGradient id="crtBg" cx="50%" cy="34%" r="70%">
+  <stop offset="0%" stop-color="#2c2319"/>
+  <stop offset="65%" stop-color="#16120e"/>
+  <stop offset="100%" stop-color="#0b0907"/>
+</radialGradient>
+<clipPath id="crtClip"><rect x="24" y="20" width="278" height="262" rx="14"/></clipPath>
+<pattern id="scanDark" width="4" height="4" patternUnits="userSpaceOnUse">
+  <rect x="0" y="2" width="4" height="2" fill="#000000" opacity="0.24"/>
+</pattern>
+<pattern id="scanFront" width="4" height="4" patternUnits="userSpaceOnUse">
+  <rect x="0" y="2" width="4" height="1" fill="#000000" opacity="0.04"/>
+</pattern>
+<linearGradient id="beamGrad" x1="0%" y1="0%" x2="0%" y2="100%">
   <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
   <stop offset="50%" stop-color="#ffe09e" stop-opacity="0.07"/>
   <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
 </linearGradient>
-<pattern id="ibnScan" width="4" height="4" patternUnits="userSpaceOnUse">
-  <rect x="0" y="2" width="4" height="2" fill="#000000" fill-opacity="0.16"/>
+<linearGradient id="crtTopHi" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#fff6e5" stop-opacity="0"/>
+  <stop offset="50%" stop-color="#fff6e5" stop-opacity="0.32"/>
+  <stop offset="100%" stop-color="#fff6e5" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="tubeBg" x1="0%" y1="0%" x2="0%" y2="100%">
+  <stop offset="0%" stop-color="#221911"/>
+  <stop offset="55%" stop-color="#15100b"/>
+  <stop offset="100%" stop-color="#0d0a07"/>
+</linearGradient>
+<linearGradient id="tubeRim" x1="0%" y1="0%" x2="0%" y2="100%">
+  <stop offset="0%" stop-color="#ffe09e" stop-opacity="0.40"/>
+  <stop offset="50%" stop-color="#7c5b34" stop-opacity="0.35"/>
+  <stop offset="100%" stop-color="#3a2b1a" stop-opacity="0.6"/>
+</linearGradient>
+<pattern id="tubeMesh" width="4" height="4" patternUnits="userSpaceOnUse">
+  <path d="M0 2 H4 M2 0 V4" stroke="#a67c46" stroke-width="0.45"/>
 </pattern>
+<filter id="nxGlow" x="-50%" y="-50%" width="200%" height="200%">
+  <feGaussianBlur stdDeviation="2.6" result="b1"/>
+  <feGaussianBlur stdDeviation="6" result="b2"/>
+  <feMerge><feMergeNode in="b2"/><feMergeNode in="b1"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<radialGradient id="pwBg" cx="50%" cy="40%" r="70%">
+  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0.10"/>
+  <stop offset="100%" stop-color="#14110d" stop-opacity="0.5"/>
+</radialGradient>
+<linearGradient id="barA" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffae34"/><stop offset="100%" stop-color="#ffe09e"/>
+</linearGradient>
+<linearGradient id="barB" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#d97c14"/><stop offset="100%" stop-color="#ff9f1c"/>
+</linearGradient>
+<linearGradient id="barC" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#1f9e7a"/><stop offset="100%" stop-color="#38d9a9"/>
+</linearGradient>
 """.strip()
     )
 
     body = f"""
-<rect x="0.5" y="0.5" width="423" height="177" rx="9" fill="#14110d" stroke="#4f3e29" stroke-width="1"/>
-<g clip-path="url(#ibnClip)">
-  <rect x="0.5" y="0.5" width="423" height="27" fill="#1e1913"/>
-  <line x1="0.5" y1="27.5" x2="423.5" y2="27.5" stroke="#3f3222" stroke-width="1"/>
-  <rect x="0.5" y="27.5" width="423" height="150" fill="url(#ibnScan)"/>
-  <rect x="1" y="1" width="422" height="176" rx="8" fill="none" stroke="rgba(255,159,28,0.08)" stroke-width="8"/>
-  <rect class="ibn-sweep" x="0.5" y="27.5" width="423" height="26" fill="url(#ibnBeamGrad)"/>
+<desc>Reading Steiner divergence meter: 1.048596 / 0.571024.</desc>
+<g clip-path="url(#canvasClip)">
+  <rect x="0" y="0" width="860" height="478" fill="url(#canvasBg)"/>
+  <ellipse cx="206" cy="76" rx="330" ry="130" fill="url(#ambientAmber)"/>
+  <ellipse cx="671" cy="96" rx="260" ry="105" fill="url(#ambientGold)"/>
+  <rect x="0" y="0" width="860" height="478" fill="url(#dots)" mask="url(#dotsMask)"/>
 </g>
-<text x="12" y="18.5" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="700" letter-spacing="0.9">IBN-5100 // SERN DECRYPTOR</text>
-{_led(362, 14, MINT, "led-mint", 2.4)}
-<text x="411" y="18.5" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="700" text-anchor="end">BYPASS</text>
 
-<text x="14" y="50" xml:space="preserve" aria-label="$ whoami  // LabMem #004" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8"><tspan fill="#ff9f1c" font-weight="700">$ whoami</tspan><tspan fill="#8c7f6e">  // LabMem #004</tspan></text>
-<text x="14" y="70.5" xml:space="preserve" aria-label="{_attr(f'> {username} · AI Full-Stack')}" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8">> <tspan fill="#ffe09e" font-weight="700">{safe_user}</tspan> · AI Full-Stack</text>
-<text x="14" y="92" xml:space="preserve" aria-label="$ cat lab.log" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8"><tspan fill="#ff9f1c" font-weight="700">$ cat</tspan> lab.log</text>
-<text x="14" y="112.5" xml:space="preserve" aria-label="> Building tools &amp; AI toys." font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.0" fill="#d6cab8">> Building tools &amp; AI toys.</text>
-<text x="14" y="132" xml:space="preserve" aria-label="> Local-first · Retro sci-fi." font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.0" fill="#a99e8e">> Local-first · Retro sci-fi.</text>
-<text x="14" y="156" xml:space="preserve" aria-label="// Choice of Steins Gate." font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="10.8" fill="#8c7f6e">// Choice of Steins Gate.</text>
+<rect x="30" y="28" width="266" height="254" rx="14" fill="#000000" opacity="0.34" filter="url(#crtShadow)"/>
+<g clip-path="url(#crtClip)">
+  <rect x="24" y="20" width="278" height="262" fill="url(#crtBg)"/>
+  <ellipse cx="96" cy="58" rx="96" ry="34" fill="#fff6e5" opacity="0.05" transform="rotate(-12 96 58)"/>
+  <rect x="24" y="20" width="278" height="262" fill="url(#scanDark)"/>
+  <image class="crt-kurisu" x="61" y="33" width="204" height="204"
+         href="data:image/png;base64,{portrait_b64}"
+         preserveAspectRatio="xMidYMid meet" style="image-rendering:auto"
+         filter="url(#portraitGlow)"/>
+  <rect class="crt-beam" x="24" y="20" width="278" height="30" fill="url(#beamGrad)"/>
+  <rect x="24" y="20" width="278" height="262" fill="url(#scanFront)"/>
+</g>
+<rect x="24.5" y="20.5" width="277" height="261" rx="14" fill="none" stroke="rgba(255,224,158,0.22)" stroke-width="1"/>
+<path d="M38 21 Q161 19 288 21" fill="none" stroke="url(#crtTopHi)" stroke-width="1"/>
 
-<rect x="328" y="76" width="81" height="72" rx="6" fill="#1a1611" stroke="#453624" stroke-width="1" stroke-dasharray="3 3"/>
-<g class="pw-bob" shape-rendering="crispEdges">{phonewave_pixels}{_led(384, 106, MINT, "led-mint", 1.8)}</g>
-<text x="368.5" y="140" fill="#ffae34" font-family="'Courier New',ui-monospace,monospace" font-size="8.2" text-anchor="middle">PHONEWAVE</text>
+<rect x="34" y="30" width="104" height="18" rx="9" fill="rgba(14,11,9,0.74)" stroke="rgba(255,224,158,0.18)" stroke-width="1"/>
+{_led(44, 39, AMBER, "led-amber", 2.2)}
+<text x="51" y="42.3" fill="#f6ead6" font-family="Courier New,ui-monospace,monospace" font-size="8.6" font-weight="700" letter-spacing="0.7">AMADEUS</text>
+<rect x="222" y="30" width="68" height="18" rx="9" fill="rgba(14,11,9,0.74)" stroke="rgba(255,224,158,0.18)" stroke-width="1"/>
+{_led(231, 39, MINT, "led-mint", 2.2)}
+<text x="238" y="42.3" fill="#ffe09e" font-family="Courier New,ui-monospace,monospace" font-size="8.6" font-weight="700">99.8%</text>
 
-<rect x="436.5" y="0.5" width="423" height="177" rx="9" fill="#1b1916" stroke="rgba(255,224,158,0.20)" stroke-width="1"/>
-<text x="449.5" y="22" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="10.5" font-weight="700" letter-spacing="1">TECH ARSENAL &amp; LAB INVENTORY</text>
-{_led(780, 18, MINT, "led-mint", 2.3)}
-<text x="846.5" y="22" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="700" text-anchor="end">AUTO-SYNC</text>
-{''.join(segment_markup)}
-<line x1="449.5" y1="97" x2="846.5" y2="97" stroke="rgba(255,224,158,0.20)" stroke-width="1" stroke-dasharray="3 4"/>
-{''.join(badge_markup)}
+<rect x="34" y="228" width="258" height="46" rx="7" fill="rgba(16,13,10,0.88)" stroke="rgba(255,224,158,0.16)" stroke-width="1"/>
+<rect x="34" y="230" width="2.5" height="42" rx="1.2" fill="#ff9f1c"/>
+<text x="43" y="241" fill="#fff6e5" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif" font-size="9.6">{_text(dialogue_line)}</text>
+<text x="43" y="253" fill="#fff6e5" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif" font-size="9.6">别随便叫我助手！</text>
+<text x="43" y="266" fill="#ffae34" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif" font-size="8.7">信号は正常よ。……助手って呼ぶな！</text>
+<text class="vn-tri" x="283" y="266" fill="#ffe09e" font-family="PingFang SC,Microsoft YaHei,sans-serif" font-size="8.7" text-anchor="end">▼</text>
+
+<text x="332" y="34" fill="#ff9f1c" font-family="Courier New,ui-monospace,monospace" font-size="10" font-weight="700" letter-spacing="1.3">FUTURE GADGET LAB // LABMEM #004</text>
+{_led(755, 30.5, MINT, "led-mint", 2.3)}
+<text x="836" y="34" fill="#a99b88" font-family="Courier New,ui-monospace,monospace" font-size="10" font-weight="700" letter-spacing="0.8" text-anchor="end">STEINS GATE</text>
+
+{''.join(tube_parts)}
+{_nixie_group(["1", ".", "0", "4", "8", "5", "9", "6"], "rs-a", "#ffbe55")}
+{_nixie_group(["0", ".", "5", "7", "1", "0", "2", "4"], "rs-b", "#ff7315")}
+
+<text x="332" y="164" fill="#fff6e5" font-family="Segoe UI,PingFang SC,Microsoft YaHei,sans-serif" font-size="30" font-weight="800" aria-label="Hi, I'm {_attr(username)}">Hi, I'm </text>
+<text x="{name_x:.1f}" y="164" fill="url(#nameGrad)" font-family="Segoe UI,PingFang SC,Microsoft YaHei,sans-serif" font-size="30" font-weight="800">{safe_user}</text>
+<text x="332" y="191" fill="#b8ac9c" font-family="Segoe UI,PingFang SC,Microsoft YaHei,sans-serif" font-size="13">AI Full-Stack Developer · Building local-first tools &amp; playful experiments.</text>
+
+<line x1="332" y1="218" x2="836" y2="218" stroke="rgba(255,224,158,0.10)" stroke-width="1"/>
+<text x="332" y="244" fill="#ff9f1c" font-family="Courier New,ui-monospace,monospace" font-size="11" font-weight="700">> EL PSY CONGROO.</text>
+<rect class="cur" x="447" y="233" width="7" height="12" fill="#ffe09e"/>
+<text x="836" y="244" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="10.4" text-anchor="end" xml:space="preserve" aria-label="{pub_repo_total} Repos · {pub_stars} Stars · {followers} Followers"><tspan fill="#ffe09e" font-weight="700">{pub_repo_total}</tspan> Repos   <tspan fill="#ffe09e" font-weight="700">{pub_stars}</tspan> Stars   <tspan fill="#ffe09e" font-weight="700">{followers}</tspan> Followers</text>
+
+<rect x="24" y="304" width="812" height="1" fill="url(#fadeRule)"/>
+
+<text x="24" y="333" fill="#ffae34" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.5">IBN-5100 // LAB LOG</text>
+<text x="404" y="333" fill="#8f8272" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.2" text-anchor="end">BYPASS</text>
+<text x="24" y="355" fill="#ff9f1c" font-family="Courier New,ui-monospace,monospace" font-size="11.2" font-weight="700">$ cat <tspan fill="#e6dac6" font-weight="400">lab.log</tspan></text>
+<text x="24" y="376" fill="#e6dac6" font-family="Courier New,ui-monospace,monospace" font-size="11">&gt; Building tools &amp; AI toys.</text>
+<text x="24" y="397" fill="#a4998a" font-family="Courier New,ui-monospace,monospace" font-size="11">&gt; Local-first · Retro sci-fi.</text>
+<text x="24" y="417" fill="#6e6559" font-family="Courier New,ui-monospace,monospace" font-size="10.8">// Choice of Steins Gate.</text>
+
+<rect x="322" y="346" width="76" height="70" rx="10" fill="url(#pwBg)" stroke="rgba(255,224,158,0.12)" stroke-width="1"/>
+<g class="pw-float" shape-rendering="crispEdges">{phonewave_pixels}{_led(382, 358, MINT, "led-mint", 1.8)}</g>
+<text x="360" y="407" fill="#c9a675" font-family="Courier New,ui-monospace,monospace" font-size="7.6" letter-spacing="0.8" text-anchor="middle">PHONEWAVE</text>
+
+<text x="440" y="333" fill="#ffae34" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.5">TECH ARSENAL</text>
+{_led(768, 329.5, MINT, "led-mint", 2.2)}
+<text x="836" y="333" fill="#8f8272" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.2" text-anchor="end">AUTO-SYNC</text>
+{''.join(language_rows)}
+<line x1="440" y1="396" x2="836" y2="396" stroke="rgba(255,224,158,0.08)" stroke-width="1"/>
+{''.join(inventory_markup)}
+
+<rect x="24" y="446" width="812" height="1" fill="url(#fadeRule)"/>
+<text x="24" y="469" fill="#ffae34" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.5">FUTURE GADGETS // SELECTED WORKS</text>
+<text x="836" y="469" fill="#8f8272" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.2" text-anchor="end">4 ACTIVE WORLDLINES</text>
 """.strip()
 
     return _wrap_svg(
         860,
-        178,
+        478,
         body,
         defs=defs,
         style=style,
-        label="Steins Gate IBN-5100 and Tech Arsenal",
-    )
-
-
-def build_gadgets_header_svg() -> str:
-    body = """
-<rect x="0.5" y="0.5" width="859" height="35" rx="8" fill="#1b1916" stroke="rgba(255,224,158,0.20)" stroke-width="1"/>
-<text x="14" y="22.5" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="10.5" font-weight="700" letter-spacing="1">⏳ ATTRACTOR FIELD // 未来道具清单 (FUTURE GADGETS)</text>
-<text x="846" y="22.5" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="10" text-anchor="end">4 ACTIVE WORLDLINES</text>
-""".strip()
-    return _wrap_svg(
-        860,
-        36,
-        body,
-        label="Future Gadgets Header",
+        label="Steins Gate profile hero and lab log",
     )
 
 
@@ -1589,7 +1531,16 @@ def build_card_svg(view: dict) -> str:
 """.strip()
 
     defs = """
-<clipPath id="cardClip"><rect x="0" y="0" width="424" height="146" rx="7"/></clipPath>
+<clipPath id="cardClip"><rect x="0" y="0" width="422" height="138" rx="11"/></clipPath>
+<linearGradient id="cardBg" x1="0%" y1="0%" x2="0%" y2="100%">
+  <stop offset="0%" stop-color="#211d17"/>
+  <stop offset="100%" stop-color="#14120f"/>
+</linearGradient>
+<linearGradient id="topHi" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffe8b9" stop-opacity="0"/>
+  <stop offset="50%" stop-color="#ffe8b9" stop-opacity="0.28"/>
+  <stop offset="100%" stop-color="#ffe8b9" stop-opacity="0"/>
+</linearGradient>
 <filter id="ledGlow" x="-150%" y="-150%" width="400%" height="400%">
   <feGaussianBlur stdDeviation="1.8" result="blur"/>
   <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
@@ -1597,188 +1548,67 @@ def build_card_svg(view: dict) -> str:
 """.strip()
 
     name = _text(view["name"])
-    label = f"未来道具 {view['slot']} 号机"
-    label_x = min(
-        220.0,
-        estimate_text_width(view["name"], 13.5, mono=False, bold=True),
-    ) + 21.0
+    subtitle = _text(view.get("subtitle") or "")
+    name_width = estimate_text_width(view["name"], 14.5, mono=False, bold=True)
+    subtitle_x = 16.0 + min(name_width, 260.0) + 8.0
     desc1 = _text(view["description"][0] if view["description"] else "")
     desc2 = _text(view["description"][1] if len(view["description"]) > 1 else "")
     tech = _text(view["tech"])
     stars = safe_int(view["stars"], 0)
+    worldline = f"{view['worldline']} · #{view['slot']:02d}"
+
+    subtitle_markup = ""
+    if subtitle:
+        subtitle_markup = (
+            f'<text x="{subtitle_x:.1f}" y="51.5" fill="#7e7466" '
+            f'font-family="Courier New,ui-monospace,monospace" font-size="9.8">{subtitle}</text>'
+        )
 
     body = f"""
-<rect x="0" y="0" width="424" height="146" rx="7" fill="#14120f"/>
-<rect x="0.5" y="0.5" width="423" height="145" rx="7" fill="none" stroke="#383024" stroke-width="1"/>
-<rect x="0" y="0" width="3" height="146" fill="#ff9f1c" clip-path="url(#cardClip)"/>
+<rect x="0" y="0" width="422" height="138" rx="11" fill="url(#cardBg)"/>
+<rect x="0.5" y="0.5" width="421" height="137" rx="11" fill="none" stroke="rgba(255,224,158,0.12)" stroke-width="1"/>
+<rect x="0" y="1" width="422" height="1" fill="url(#topHi)"/>
 
-<rect x="14" y="12" width="64" height="18" rx="3" fill="#231a11" stroke="#594126" stroke-width="1"/>
-<text x="46" y="25" fill="#ffae34" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="700" text-anchor="middle">{_text(view['worldline'])}</text>
-<text x="393" y="25" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="11" font-weight="700" text-anchor="end">★ {stars}</text>
-{_led(401, 21, AMBER, "led-amber", 2.4)}
+<text x="16" y="26" fill="#c4985a" font-family="Courier New,ui-monospace,monospace" font-size="9.6" letter-spacing="0.8">{_text(worldline)}</text>
+<text x="392" y="26" fill="#ffe09e" font-family="Courier New,ui-monospace,monospace" font-size="11" font-weight="700" text-anchor="end">★ {stars}</text>
+{_led(403, 22, AMBER, "led-amber", 2.2)}
 
-<text x="14" y="55" fill="#fff6e5" font-family="'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif" font-size="13.5" font-weight="700">{name}</text>
-<text x="{label_x:.1f}" y="54.5" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="600">{label}</text>
+<text x="16" y="52" fill="#fff6e5" font-family="Segoe UI,PingFang SC,Microsoft YaHei,sans-serif" font-size="14.5" font-weight="700">{name}</text>
+{subtitle_markup}
 
-<text x="14" y="77" fill="#a99e8e" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="11.4">{desc1}</text>
-<text x="14" y="93" fill="#a99e8e" font-family="'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif" font-size="11.4">{desc2}</text>
+<text x="16" y="75" fill="#a79c8d" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif" font-size="11.4">{desc1}</text>
+<text x="16" y="92" fill="#a79c8d" font-family="PingFang SC,Microsoft YaHei,Noto Sans CJK SC,sans-serif" font-size="11.4">{desc2}</text>
 
-<line x1="14" y1="107" x2="410" y2="107" stroke="rgba(255,224,158,0.16)" stroke-width="1" stroke-dasharray="3 4"/>
-<text x="14" y="128" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="10">{tech}</text>
-<g transform="translate(296 113)">
-  <path d="{view['wave']}" fill="none" stroke="#ff9f1c" stroke-opacity="0.24" stroke-width="1.5"/>
-  <path class="wave-pulse" d="{view['wave']}" fill="none" stroke="#ff9f1c" stroke-width="1.8" style="animation-delay:{view['wave_delay']};"/>
+<text x="16" y="120" fill="#7c7264" font-family="Courier New,ui-monospace,monospace" font-size="10">{tech}</text>
+<g transform="translate(300 108)">
+  <path d="{view['wave']}" fill="none" stroke="#ff9f1c" stroke-opacity="0.20" stroke-width="1.5"/>
+  <path class="wave-pulse" d="{view['wave']}" fill="none" stroke="#ffae34" stroke-width="1.8" style="animation-delay:{view['wave_delay']};"/>
 </g>
 """.strip()
 
     return _wrap_svg(
-        424,
-        146,
+        422,
+        138,
         body,
         defs=defs,
         style=style,
-        label=f"{view['name']} — {label}",
+        label=f"{view['name']} worldline project card",
     )
 
 
-def build_telemetry_svg(metrics: dict) -> str:
-    total_contrib = metrics["total_contributions"]
-    pub_stars = metrics["public_stars"]
-    best_streak = metrics["best_streak"]
-    last30 = metrics["last30"]
-
-    cumulative: list[int] = []
-    running = 0
-    for count in last30:
-        running += count
-        cumulative.append(running)
-
-    max_cum = max(cumulative) if cumulative else 0
-    max_day = max(last30) if last30 else 0
-    max_cum = max_cum or 1
-    max_day = max_day or 1
-
-    plot_x0 = 437.0
-    plot_span = 398.0
-    cum_points = [
-        (
-            plot_x0 + i * (plot_span / 29.0),
-            74.0 - (value / max_cum) * 33.0,
-        )
-        for i, value in enumerate(cumulative)
-    ]
-    day_points = [
-        (
-            plot_x0 + i * (plot_span / 29.0),
-            77.0 - (value / max_day) * 23.0,
-        )
-        for i, value in enumerate(last30)
-    ]
-    cum_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in cum_points)
-    day_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in day_points)
-    cum_end_x, cum_end_y = cum_points[-1]
-    day_end_x, day_end_y = day_points[-1]
-
-    style = """
-.nx-breath { animation: nxBreath 4.2s ease-in-out infinite; }
-@keyframes nxBreath { 0%, 100% { opacity: 0.96; } 50% { opacity: 0.82; } }
-.osc-sweep { animation: oscScan 4.4s linear infinite; }
-@keyframes oscScan { 0% { transform: translateX(-40px); } 100% { transform: translateX(390px); } }
-""".strip()
-
-    defs = """
-<filter id="nixieGlow" x="-50%" y="-50%" width="200%" height="200%">
-  <feGaussianBlur stdDeviation="2.2" result="blur"/>
-  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-</filter>
-<linearGradient id="glassReflect" x1="0%" y1="0%" x2="100%" y2="0%">
-  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
-  <stop offset="50%" stop-color="#ffffff" stop-opacity="0.06"/>
-  <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
-</linearGradient>
-<linearGradient id="oscSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0"/>
-  <stop offset="50%" stop-color="#ff9f1c" stop-opacity="0.12"/>
-  <stop offset="75%" stop-color="#ffe09e" stop-opacity="0.18"/>
-  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
-</linearGradient>
-<clipPath id="oscClip"><rect x="426" y="12" width="420" height="70" rx="7"/></clipPath>
-""".strip()
-
-    tube_values = [
-        ("CONTRIBUTIONS", str(total_contrib)),
-        ("STARS", str(pub_stars)),
-        ("BEST STREAK", f"{best_streak}d"),
-    ]
-    tubes: list[str] = []
-    for index, (label, value) in enumerate(tube_values):
-        tx = 14 + index * 136
-        cx = tx + 64
-        tubes.append(
-            f'<rect x="{tx}" y="12" width="128" height="70" rx="7" fill="#120f0c" stroke="#5f4628" stroke-width="1.5"/>'
-            f'<rect x="{tx + 12}" y="14" width="20" height="66" rx="3" fill="url(#glassReflect)"/>'
-            f'<text x="{cx}" y="30" fill="#a39788" font-family="\'Courier New\',ui-monospace,monospace" font-size="8.8" letter-spacing="0.8" text-anchor="middle">{label}</text>'
-            f'<text class="nx-breath" x="{cx}" y="62" fill="#ffae34" filter="url(#nixieGlow)" '
-            f'font-family="\'Courier New\',ui-monospace,monospace" font-size="19" font-weight="700" text-anchor="middle">{_text(value)}</text>'
-        )
-
-    body = f"""
-<rect x="0.5" y="0.5" width="859" height="93" rx="9" fill="#1b1916" stroke="rgba(255,224,158,0.20)" stroke-width="1"/>
-{''.join(tubes)}
-
-<rect x="426" y="12" width="420" height="70" rx="7" fill="#14120f" stroke="#3c3326" stroke-width="1"/>
-<g clip-path="url(#oscClip)">
-  <line x1="435" y1="48" x2="837" y2="48" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="3 4"/>
-  <line x1="435" y1="64" x2="837" y2="64" stroke="#ffffff" stroke-opacity="0.08" stroke-width="1" stroke-dasharray="3 4"/>
-  <rect class="osc-sweep" x="426" y="12" width="36" height="70" fill="url(#oscSweepGrad)"/>
-  <polyline points="{cum_poly}" fill="none" stroke="#ffe09e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-  <polyline points="{day_poly}" fill="none" stroke="#ff9f1c" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" opacity="0.92"/>
-  <circle cx="{cum_end_x:.1f}" cy="{cum_end_y:.1f}" r="3" fill="#ffe09e"/>
-  <circle cx="{day_end_x:.1f}" cy="{day_end_y:.1f}" r="2.6" fill="#ff9f1c"/>
-  <text x="435" y="24.5" fill="#9c9284" font-family="'Courier New',ui-monospace,monospace" font-size="9.2">PHONEWAVE (TEMP) // 30D REAL WAVEFORM</text>
-  <text x="786" y="24.5" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="9.2" font-weight="700" text-anchor="end">━ CUM</text>
-  <text x="837" y="24.5" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="9.2" font-weight="700" text-anchor="end">━ DAILY</text>
-</g>
-""".strip()
-
-    return _wrap_svg(
-        860,
-        94,
-        body,
-        defs=defs,
-        style=style,
-        label="Steins Gate Telemetry",
-    )
-
-
-def count_to_level(count: int) -> int:
-    if count <= 0:
-        return 0
-    if count == 1:
-        return 1
-    if count <= 3:
-        return 2
-    if count <= 6:
-        return 3
-    return 4
-
-
-def build_snake_svg(user: dict, metrics: dict) -> str:
-    grid = snake_grid_from_user(user)
-    plan = build_snake_plan(grid)
+def _snake_markup(plan: dict) -> tuple[list[str], list[str], str, list[str]]:
     normalized = plan["grid"]
     num_cols = plan["num_cols"]
-    targets = plan["targets"]
     eaten_t = plan["eaten_t"]
     full_path = plan["full_path"]
     max_t = plan["max_t"]
     total_t = plan["total_t"]
     delay_s = plan["delay_s"]
 
-    cell = 15
-    size = 11
-    ox = (860 - num_cols * cell) // 2
-    oy = 37
+    cell = 14.0
+    size = 10.8
+    ox = 66.0
+    oy = 130.0
     board_w = num_cols * cell
     board_h = 7 * cell
 
@@ -1792,7 +1622,7 @@ def build_snake_svg(user: dict, metrics: dict) -> str:
             y = oy + r * cell
             if count == 0:
                 grid_elems.append(
-                    f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="2" fill="{LEVEL_COLORS[0]}"/>'
+                    f'<rect x="{x:.1f}" y="{y:.1f}" width="{size}" height="{size}" rx="2.2" fill="{LEVEL_COLORS[0]}"/>'
                 )
             else:
                 t_eat = eaten_t[(c, r)]
@@ -1802,10 +1632,10 @@ def build_snake_svg(user: dict, metrics: dict) -> str:
                 snake_css.append(
                     f".{cls}{{fill:{col_hex};animation:eat-{c}-{r} {SNAKE_DURATION:.1f}s linear {delay_s:.2f}s infinite;}}"
                     f"@keyframes eat-{c}-{r}{{0%,{max(0.0, p_eat - 0.12):.3f}%{{fill:{col_hex};}}"
-                    f"{p_eat:.3f}%,95.5%{{fill:#221e19;}}100%{{fill:{col_hex};}}}}"
+                    f"{p_eat:.3f}%,95.5%{{fill:#1d1a16;}}100%{{fill:{col_hex};}}}}"
                 )
                 grid_elems.append(
-                    f'<rect class="{cls}" x="{x}" y="{y}" width="{size}" height="{size}" rx="2" fill="{col_hex}"/>'
+                    f'<rect class="{cls}" x="{x:.1f}" y="{y:.1f}" width="{size}" height="{size}" rx="2.2" fill="{col_hex}"/>'
                 )
 
     snake_elems: list[str] = []
@@ -1845,8 +1675,8 @@ def build_snake_svg(user: dict, metrics: dict) -> str:
         if seg_i == 0:
             snake_elems.append(
                 f'<g class="snk-0">'
-                f'<rect x="0" y="0" width="{seg_sz}" height="{seg_sz}" rx="3" fill="{seg_col}"/>'
-                f'<rect x="2.7" y="2.7" width="6" height="6" rx="1.5" fill="#e6fff7" opacity="0.55"/>'
+                f'<rect x="0" y="0" width="{seg_sz}" height="{seg_sz}" rx="3" fill="{seg_col}" filter="url(#snakeGlow)"/>'
+                f'<rect x="2.7" y="2.7" width="5.6" height="5.6" rx="1.5" fill="#e6fff7" opacity="0.55"/>'
                 f"</g>"
             )
         else:
@@ -1855,45 +1685,170 @@ def build_snake_svg(user: dict, metrics: dict) -> str:
             )
     snake_elems.reverse()
 
-    style = """
-.snake-title { font-family: 'Courier New', ui-monospace, monospace; }
-""".strip() + "\n" + "\n".join(snake_css)
+    clip = (
+        f'<clipPath id="sk-clip"><rect x="{ox - 4:.1f}" y="{oy - 4:.1f}" '
+        f'width="{board_w + 8:.1f}" height="{board_h + 8:.1f}" rx="4"/></clipPath>'
+    )
+    return snake_css, grid_elems, clip, snake_elems
 
-    defs = f"""
-<clipPath id="snk-clip">
-  <rect x="{ox - 4}" y="{oy - 4}" width="{board_w + 8}" height="{board_h + 8}" rx="4"/>
-</clipPath>
-""".strip()
+
+def build_bottom_svg(user: dict, metrics: dict) -> str:
+    total_contrib = metrics["total_contributions"]
+    pub_stars = metrics["public_stars"]
+    best_streak = metrics["best_streak"]
+    last30 = metrics["last30"]
+
+    cumulative: list[int] = []
+    running = 0
+    for count in last30:
+        running += count
+        cumulative.append(running)
+
+    max_cum = max(cumulative) if cumulative else 0
+    max_day = max(last30) if last30 else 0
+    max_cum = max_cum or 1
+    max_day = max_day or 1
+
+    plot_x0 = 392.0
+    plot_x1 = 836.0
+    plot_span = plot_x1 - plot_x0
+    cum_points = [
+        (
+            plot_x0 + i * (plot_span / 29.0),
+            100.0 - (value / max_cum) * 44.0,
+        )
+        for i, value in enumerate(cumulative)
+    ]
+    day_points = [
+        (
+            plot_x0 + i * (plot_span / 29.0),
+            98.0 - (value / max_day) * 30.0,
+        )
+        for i, value in enumerate(last30)
+    ]
+    cum_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in cum_points)
+    day_poly = " ".join(f"{x:.1f},{y:.1f}" for x, y in day_points)
+    cum_area = f"{plot_x0:.1f},102 {cum_poly} {plot_x1:.1f},102"
+    cum_end_x, cum_end_y = cum_points[-1]
+    day_end_x, day_end_y = day_points[-1]
+
+    plan = build_snake_plan(snake_grid_from_user(user))
+    snake_css, grid_elems, clip, snake_elems = _snake_markup(plan)
 
     legend_squares = "".join(
-        f'<rect x="{757 + i * 13}" y="158" width="9" height="9" rx="2" fill="{color}"/>'
+        f'<rect x="{710 + i * 13}" y="244" width="9" height="9" rx="2" fill="{color}"/>'
         for i, color in enumerate(LEVEL_COLORS)
     )
 
-    body = f"""
-<rect x="0.5" y="0.5" width="859" height="175" rx="9" fill="#1b1916" stroke="rgba(255,224,158,0.20)" stroke-width="1"/>
-<text x="14" y="22" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="10.5" font-weight="700" letter-spacing="1">🐍 WORLDLINE CONTRIBUTION SNAKE // 真实提交日历 (52W × 7D)</text>
-<text x="846" y="22" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="10" text-anchor="end">AUTO-EAT · {len(targets)} ACTIVE DAYS</text>
+    style = (
+        """
+.nx-breath { animation: nxBreath 4.2s ease-in-out infinite; }
+@keyframes nxBreath { 0%, 100% { opacity: 0.96; } 50% { opacity: 0.82; } }
+.osc-sweep { animation: oscScan 4.4s linear infinite; }
+@keyframes oscScan { 0% { transform: translateX(-44px); } 100% { transform: translateX(484px); } }
+""".strip()
+        + "\n"
+        + "\n".join(snake_css)
+    )
 
-<rect x="12" y="31" width="836" height="118" rx="6" fill="#14120f"/>
-{''.join(grid_elems)}
-<g clip-path="url(#snk-clip)">
-  {''.join(snake_elems)}
+    defs = (
+        """
+<linearGradient id="botBg" x1="0%" y1="0%" x2="0%" y2="100%">
+  <stop offset="0%" stop-color="#0d1117"/>
+  <stop offset="18%" stop-color="#0f0f0e"/>
+  <stop offset="82%" stop-color="#0f0f0e"/>
+  <stop offset="100%" stop-color="#0d1117"/>
+</linearGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+  <circle cx="1" cy="1" r="0.9" fill="#ffe09e" fill-opacity="0.055"/>
+</pattern>
+<linearGradient id="dotFade" x1="0%" y1="0%" x2="0%" y2="100%">
+  <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+  <stop offset="20%" stop-color="#ffffff" stop-opacity="0.8"/>
+  <stop offset="80%" stop-color="#ffffff" stop-opacity="0.8"/>
+  <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+</linearGradient>
+<mask id="dotsMask"><rect width="860" height="286" fill="url(#dotFade)"/></mask>
+<clipPath id="oscClip"><rect x="392" y="46" width="444" height="58"/></clipPath>
+<linearGradient id="fadeRule" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
+  <stop offset="22%" stop-color="#ffe09e" stop-opacity="0.20"/>
+  <stop offset="50%" stop-color="#ff9f1c" stop-opacity="0.34"/>
+  <stop offset="78%" stop-color="#ffe09e" stop-opacity="0.20"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="areaGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+  <stop offset="0%" stop-color="#ffae34" stop-opacity="0.26"/>
+  <stop offset="100%" stop-color="#ffae34" stop-opacity="0"/>
+</linearGradient>
+<linearGradient id="oscSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
+  <stop offset="50%" stop-color="#ffe09e" stop-opacity="0.10"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
+</linearGradient>
+<filter id="statGlow" x="-50%" y="-50%" width="200%" height="200%">
+  <feGaussianBlur stdDeviation="3" result="blur"/>
+  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+<filter id="snakeGlow" x="-150%" y="-150%" width="400%" height="400%">
+  <feGaussianBlur stdDeviation="2.4" result="blur"/>
+  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+""".strip()
+        + "\n"
+        + clip
+    )
+
+    body = f"""
+<rect x="0" y="0" width="860" height="286" fill="url(#botBg)"/>
+<rect x="0" y="0" width="860" height="286" fill="url(#dots)" mask="url(#dotsMask)"/>
+<rect x="24" y="10" width="812" height="1" fill="url(#fadeRule)"/>
+
+<g aria-label="CONTRIB">
+  <rect x="24" y="50" width="1.5" height="44" fill="rgba(255,159,28,0.38)"/>
+  <text class="nx-breath" x="36" y="76" fill="#ffbe55" font-family="Courier New,ui-monospace,monospace" font-size="24" font-weight="700" filter="url(#statGlow)">{total_contrib}</text>
+  <text x="36" y="92" fill="#847a6c" font-family="Courier New,ui-monospace,monospace" font-size="8.6" letter-spacing="1">CONTRIB</text>
+</g>
+<g aria-label="STARS">
+  <rect x="142" y="50" width="1.5" height="44" fill="rgba(255,159,28,0.38)"/>
+  <text class="nx-breath" x="154" y="76" fill="#ffbe55" font-family="Courier New,ui-monospace,monospace" font-size="24" font-weight="700" filter="url(#statGlow)">{pub_stars}</text>
+  <text x="154" y="92" fill="#847a6c" font-family="Courier New,ui-monospace,monospace" font-size="8.6" letter-spacing="1">STARS</text>
+</g>
+<g aria-label="STREAK">
+  <rect x="260" y="50" width="1.5" height="44" fill="rgba(255,159,28,0.38)"/>
+  <text class="nx-breath" x="272" y="76" fill="#ffbe55" font-family="Courier New,ui-monospace,monospace" font-size="24" font-weight="700" filter="url(#statGlow)">{best_streak}d</text>
+  <text x="272" y="92" fill="#847a6c" font-family="Courier New,ui-monospace,monospace" font-size="8.6" letter-spacing="1">STREAK</text>
 </g>
 
-<text x="14" y="167" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="9.6">{metrics['total_contributions']} contributions in the last year · 吃掉亮色提交块后自动复位循环</text>
-<text x="752" y="167" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="9.6" text-anchor="end">Less</text>
+<text x="392" y="38" fill="#8f8272" font-family="Courier New,ui-monospace,monospace" font-size="9.3" font-weight="700" letter-spacing="1.2">30D ACTIVITY WAVEFORM</text>
+<text x="770" y="38" fill="#ffe09e" font-family="Courier New,ui-monospace,monospace" font-size="9" font-weight="700" text-anchor="end">━ CUM</text>
+<text x="836" y="38" fill="#ff9f1c" font-family="Courier New,ui-monospace,monospace" font-size="9" font-weight="700" text-anchor="end">━ DAILY</text>
+<line x1="392" y1="100" x2="832" y2="100" stroke="#ffffff" stroke-opacity="0.07" stroke-width="1" stroke-dasharray="3 4"/>
+<polygon points="{cum_area}" fill="url(#areaGrad)"/>
+<polyline points="{cum_poly}" fill="none" stroke="#ffe09e" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="{day_poly}" fill="none" stroke="#ff9f1c" stroke-width="1.3" opacity="0.88" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="{cum_end_x:.1f}" cy="{cum_end_y:.1f}" r="3" fill="#ffe09e"/>
+<circle cx="{day_end_x:.1f}" cy="{day_end_y:.1f}" r="2.4" fill="#ff9f1c"/>
+<g clip-path="url(#oscClip)"><rect class="osc-sweep" x="392" y="46" width="36" height="58" fill="url(#oscSweepGrad)"/></g>
+
+<rect x="24" y="120" width="812" height="144" rx="11" fill="rgba(16,14,11,0.68)" stroke="rgba(255,224,158,0.09)" stroke-width="1"/>
+{''.join(grid_elems)}
+<g clip-path="url(#sk-clip)">{''.join(snake_elems)}</g>
+
+<text x="40" y="252" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="9.3">{total_contrib} contributions in the last year</text>
+<text x="702" y="252" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="9.3" text-anchor="end">Less</text>
 {legend_squares}
-<text x="823" y="167" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="9.6">More</text>
+<text x="778" y="252" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="9.3">More</text>
+<rect x="24" y="280" width="812" height="1" fill="url(#fadeRule)"/>
 """.strip()
 
     return _wrap_svg(
         860,
-        176,
+        286,
         body,
         defs=defs,
         style=style,
-        label="Steins Gate Contribution Snake",
+        label="Steins Gate activity telemetry and contribution snake",
     )
 
 
@@ -1904,6 +1859,10 @@ def build_dmail_svg() -> str:
 """.strip()
 
     defs = """
+<linearGradient id="pillBg" x1="0%" y1="0%" x2="100%" y2="100%">
+  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0.18"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0.08"/>
+</linearGradient>
 <filter id="dmailGlow" x="-150%" y="-150%" width="400%" height="400%">
   <feGaussianBlur stdDeviation="2" result="blur"/>
   <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
@@ -1911,14 +1870,14 @@ def build_dmail_svg() -> str:
 """.strip()
 
     body = """
-<rect x="0.5" y="0.5" width="195" height="35" rx="6" fill="rgba(255,159,28,0.14)" stroke="rgba(255,159,28,0.44)" stroke-width="1"/>
+<rect x="0.5" y="0.5" width="183" height="35" rx="18" fill="url(#pillBg)" stroke="rgba(255,180,70,0.44)" stroke-width="1"/>
 <circle class="dmail-ring" cx="45" cy="18" r="3.5" fill="none" stroke="#ff9f1c" stroke-width="1.4"/>
 <circle cx="45" cy="18" r="3.5" fill="#ff9f1c" filter="url(#dmailGlow)"/>
-<text x="57" y="22.5" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="12.5" font-weight="700" letter-spacing="0.3">Send a D-Mail</text>
+<text x="57" y="22.4" fill="#ffe09e" font-family="Courier New,ui-monospace,monospace" font-size="11.8" font-weight="700" letter-spacing="0.3">Send a D-Mail</text>
 """.strip()
 
     return _wrap_svg(
-        196,
+        184,
         36,
         body,
         defs=defs,
@@ -1939,15 +1898,12 @@ def generate_assets(
     card_views = select_card_views(public_repos, username)
 
     assets = {
-        "hero.svg": build_hero_svg(user, username, metrics, portrait_bytes),
-        "middle.svg": build_middle_svg(username, language_slots),
-        "gadgets-header.svg": build_gadgets_header_svg(),
+        "top.svg": build_top_svg(username, metrics, portrait_bytes, language_slots),
         "card-1.svg": build_card_svg(card_views[0]),
         "card-2.svg": build_card_svg(card_views[1]),
         "card-3.svg": build_card_svg(card_views[2]),
         "card-4.svg": build_card_svg(card_views[3]),
-        "telemetry.svg": build_telemetry_svg(metrics),
-        "snake.svg": build_snake_svg(user, metrics),
+        "bottom.svg": build_bottom_svg(user, metrics),
         "dmail-btn.svg": build_dmail_svg(),
     }
 
@@ -2002,7 +1958,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--portrait",
         default=DEFAULT_PORTRAIT,
-        help="PNG portrait embedded in hero.svg (default: src/assets/kurisu_amadeus_256.png).",
+        help="PNG portrait embedded in top.svg (default: src/assets/kurisu_amadeus_256.png).",
     )
     return parser
 

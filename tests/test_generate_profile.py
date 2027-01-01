@@ -24,17 +24,26 @@ FORBIDDEN_STEINS = "Steins" + ";Gate"
 CORRECT_STEINS = "Steins Gate"
 
 EXPECTED_VIEWBOXES = {
-    "hero.svg": "0 0 860 284",
-    "middle.svg": "0 0 860 178",
-    "gadgets-header.svg": "0 0 860 36",
-    "card-1.svg": "0 0 424 146",
-    "card-2.svg": "0 0 424 146",
-    "card-3.svg": "0 0 424 146",
-    "card-4.svg": "0 0 424 146",
-    "telemetry.svg": "0 0 860 94",
-    "snake.svg": "0 0 860 176",
-    "dmail-btn.svg": "0 0 196 36",
+    "top.svg": "0 0 860 478",
+    "card-1.svg": "0 0 422 138",
+    "card-2.svg": "0 0 422 138",
+    "card-3.svg": "0 0 422 138",
+    "card-4.svg": "0 0 422 138",
+    "bottom.svg": "0 0 860 286",
+    "dmail-btn.svg": "0 0 184 36",
 }
+
+CAMPUS_TERMS = (
+    "校园",
+    "学院",
+    "大学",
+    "宿舍",
+    "教务",
+    "学习通",
+    "雨课堂",
+    "MOOC",
+    "Canvas",
+)
 
 
 def make_repo(
@@ -208,21 +217,30 @@ def generate_svgs(payload):
         }
 
 
-def hero_repo_total(svg_text):
-    match = re.search(r">(\d+)</text>\s*<text[^>]*>REPOS</text>", svg_text)
-    if not match:
-        raise AssertionError("REPOS total not found in hero SVG")
-    return match.group(1)
-
-
-def telemetry_value(svg_text, label):
+def top_stats(svg_text):
     match = re.search(
-        rf">{re.escape(label)}</text><text[^>]*>([^<]+)</text>",
+        r'aria-label="(\d+) Repos · (\d+) Stars · (\d+) Followers"',
         svg_text,
     )
     if not match:
-        raise AssertionError(f"{label} not found in telemetry SVG")
-    return match.group(1)
+        raise AssertionError("Top stats aria-label not found")
+    return tuple(match.group(index) for index in (1, 2, 3))
+
+
+def bottom_stat(svg_text, label):
+    root = ET.fromstring(svg_text)
+    for element in root.iter():
+        if local_name(element.tag) != "g":
+            continue
+        if element.attrib.get("aria-label") != label:
+            continue
+        for child in element:
+            if (
+                local_name(child.tag) == "text"
+                and "nx-breath" in child.attrib.get("class", "")
+            ):
+                return "".join(child.itertext()).strip()
+    raise AssertionError(f"{label} stat not found in bottom SVG")
 
 
 def local_name(tag):
@@ -273,7 +291,7 @@ class ProfileGenerationTests(unittest.TestCase):
     def test_offline_cli_generates_all_svgs_and_parses(self):
         self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
         self.assertEqual(set(self.svg_texts), set(EXPECTED_VIEWBOXES))
-        self.assertEqual(len(self.svg_texts), 10)
+        self.assertEqual(len(self.svg_texts), 7)
         for name, view_box in EXPECTED_VIEWBOXES.items():
             text = self.svg_texts[name]
             root = ET.fromstring(text)
@@ -301,15 +319,18 @@ class ProfileGenerationTests(unittest.TestCase):
         outputs = {"README.md": readme, **self.svg_texts}
         for name, text in outputs.items():
             self.assertEqual(text.count(FORBIDDEN_STEINS), 0, name)
-        total_correct = sum(text.count(CORRECT_STEINS) for text in outputs.values())
-        self.assertGreater(total_correct, 0)
+            self.assertNotIn("Aporis", text, name)
+            self.assertNotIn("PRIVATE WIP", text, name)
+            for term in CAMPUS_TERMS:
+                self.assertNotIn(term, text, f"{name} contains {term}")
         self.assertIn(CORRECT_STEINS, readme)
-        self.assertIn(CORRECT_STEINS, self.svg_texts["hero.svg"])
-        self.assertIn(CORRECT_STEINS, self.svg_texts["middle.svg"])
+        self.assertIn("STEINS GATE", self.svg_texts["top.svg"])
+        self.assertIn("Choice of Steins Gate.", self.svg_texts["top.svg"])
 
-    def test_hero_portrait_and_visual_contract(self):
-        hero = self.svg_texts["hero.svg"]
-        root = ET.fromstring(hero)
+    def test_top_svg_visual_contract(self):
+        top = self.svg_texts["top.svg"]
+        root = ET.fromstring(top)
+
         images = [
             element for element in root.iter() if local_name(element.tag) == "image"
         ]
@@ -318,107 +339,249 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertTrue(href.startswith("data:image/png;base64,"))
         raw_png = base64.b64decode(href.split(",", 1)[1])
         self.assertTrue(raw_png.startswith(b"\x89PNG\r\n\x1a\n"))
-        self.assertNotIn("pixelated", hero.lower())
-        self.assertIn("image-rendering:auto", hero)
+        self.assertEqual(images[0].attrib.get("width"), "204")
+        self.assertEqual(images[0].attrib.get("height"), "204")
+        self.assertNotIn("pixelated", top.lower())
+        self.assertIn("image-rendering:auto", top)
 
         for required in [
-            "AMADEUS [KURISU]",
-            "SYNC 99.8%",
+            "AMADEUS",
+            "99.8%",
             "信号正常。欢迎来到 xiaomai1011 的实验室……",
             "别随便叫我助手！",
             "信号は正常よ。……助手って呼ぶな！",
-            "WORLDLINE DIVERGENCE // 未来道具研究所",
+            "FUTURE GADGET LAB // LABMEM #004",
             "STEINS GATE",
             "1.048596",
             "0.571024",
-            "Hi, I'm",
-            "FUTURE GADGET LAB",
-            "AI 全栈开发者 · Steins Gate 爱好者",
-            "> EL PSY CONGROO.",
-            "Followers 6 · Stars 28 · UTC+8",
-            "spinCW 36s",
-            "spinCCW 23s",
-            'opacity="0.20"',
-            "beamSweep 5s",
-            "kFloat 3.4s",
-            "rsA 8.5s",
-            "rsB 8.5s",
-            ">5</text>",
-        ]:
-            self.assertIn(required, hero)
-
-    def test_middle_contract_and_language_slots(self):
-        middle = self.svg_texts["middle.svg"]
-        for required in [
-            "IBN-5100 // SERN DECRYPTOR",
+            "IBN-5100 // LAB LOG",
             "BYPASS",
-            "$ whoami",
-            "// LabMem #004",
-            "xiaomai1011",
-            "AI Full-Stack",
             "$ cat",
             "lab.log",
-            "Building tools &amp; AI toys.",
-            "Local-first · Retro sci-fi.",
+            "&gt; Building tools &amp; AI toys.",
+            "&gt; Local-first · Retro sci-fi.",
             "// Choice of Steins Gate.",
             "PHONEWAVE",
-            "pw-bob",
-            "TECH ARSENAL &amp; LAB INVENTORY",
+            "TECH ARSENAL",
             "AUTO-SYNC",
-            "TypeScript",
-            "CSS / JS / PS",
-            "66%",
-            "22%",
-            "12%",
-            "METAL UPA",
-            "GEL-BANANA",
-            "LABMEM PIN",
-            "DR PEPPER",
+            ">METAL UPA</text>",
+            ">BANANA</text>",
+            ">LABMEM</text>",
+            ">DR PEPPER</text>",
+            "FUTURE GADGETS // SELECTED WORKS",
+            "4 ACTIVE WORLDLINES",
+            "AI Full-Stack Developer · Building local-first tools &amp; playful experiments.",
+            "> EL PSY CONGROO.",
+            'aria-label="5 Repos · 28 Stars · 6 Followers"',
+            "crtSweep 5.5s",
+            "kFloat 3.8s",
+            "rsA 8.5s",
+            "rsB 8.5s",
+            "pwBob 2.8s",
+            "barBreathe",
+            "iconGlint",
+            "iconWiggle",
+            'width="22" height="22"',
+            'fill-opacity="0.065"',
+            'opacity="0.24"',
+            'opacity="0.04"',
             'shape-rendering="crispEdges"',
+            'fill="url(#barA)"',
+            'fill="url(#barB)"',
+            'fill="url(#barC)"',
+            ">66%</text>",
+            ">22%</text>",
+            ">12%</text>",
         ]:
-            self.assertIn(required, middle)
-        for name, text in self.svg_texts.items():
-            self.assertNotIn("Aporis", text, name)
-            self.assertNotIn("PRIVATE WIP", text, name)
-        self.assertIn("#ffe09e", middle)
-        self.assertIn("#ff9f1c", middle)
-        self.assertIn("#38d9a9", middle)
+            self.assertIn(required, top)
+
+        tubes = [
+            element
+            for element in root.iter()
+            if local_name(element.tag) == "rect"
+            and element.attrib.get("width") == "56"
+            and element.attrib.get("height") == "70"
+            and element.attrib.get("rx") == "12"
+        ]
+        self.assertEqual(len(tubes), 8)
+
+        steiner_groups = {}
+        for element in root.iter():
+            cls = element.attrib.get("class")
+            if cls in {"rs-a", "rs-b"}:
+                steiner_groups[cls] = element
+        self.assertEqual(set(steiner_groups), {"rs-a", "rs-b"})
+        for cls, expected_digits in [("rs-a", "1048596"), ("rs-b", "0571024")]:
+            texts = [
+                "".join(child.itertext()).strip()
+                for child in steiner_groups[cls]
+                if local_name(child.tag) == "text"
+            ]
+            circles = [
+                child
+                for child in steiner_groups[cls]
+                if local_name(child.tag) == "circle"
+            ]
+            self.assertEqual("".join(texts), expected_digits)
+            self.assertEqual(len(circles), 1)
+
+        pixel_groups = [
+            element
+            for element in root.iter()
+            if local_name(element.tag) == "g"
+            and element.attrib.get("shape-rendering") == "crispEdges"
+        ]
+        self.assertEqual(len(pixel_groups), 5)
+
+        self.assertIn(
+            'x="322" y="346" width="76" height="70" rx="10"', top
+        )
+        self.assertIn('fill="url(#barA)"', top)
+        self.assertIn('fill="url(#barB)"', top)
+        self.assertIn('fill="url(#barC)"', top)
 
     def test_cards_unified_palette_and_data(self):
         expected = [
-            ("card-1.svg", "StudyNext", "1.048596", "3"),
-            ("card-2.svg", "GZIST-NetKeeper", "0.571024", "12"),
-            ("card-3.svg", "VibeDeck", "1.130205", "1"),
-            ("card-4.svg", "GZIST-Hotspot", "0.409420", "4"),
+            (
+                "card-1.svg",
+                "StudyNext",
+                "1.048596",
+                "#01",
+                "3",
+                "nerv-base",
+                "TypeScript · Go",
+            ),
+            (
+                "card-2.svg",
+                "GZIST-NetKeeper",
+                "0.571024",
+                "#02",
+                "12",
+                "Popular",
+                "Go",
+            ),
+            (
+                "card-3.svg",
+                "VibeDeck",
+                "1.130205",
+                "#03",
+                "1",
+                "nerv-base",
+                "Go · TypeScript",
+            ),
+            (
+                "card-4.svg",
+                "GZIST-Hotspot",
+                "0.409420",
+                "#04",
+                "4",
+                None,
+                "Go · PowerShell",
+            ),
         ]
-        for index, (filename, repo_name, worldline, stars) in enumerate(
-            expected, start=1
-        ):
+        for filename, repo_name, worldline, slot, stars, subtitle, tech in expected:
             text = self.svg_texts[filename]
             root = ET.fromstring(text)
-            self.assertIn(repo_name, text)
-            self.assertIn(worldline, text)
-            self.assertIn(f"未来道具 {index} 号机", text)
-            self.assertIn(f"★ {stars}", text)
+            self.assertIn(f">{repo_name}</text>", text)
+            self.assertIn(f">{worldline} · {slot}</text>", text)
+            self.assertIn(f">★ {stars}</text>", text)
+            self.assertIn(f">{tech}</text>", text)
+            self.assertIn("#211d17", text)
             self.assertIn("#14120f", text)
-            self.assertIn("#383024", text)
-            self.assertNotIn("#38d9a9", text)
-            left_bars = [
+            self.assertIn('fill="url(#cardBg)"', text)
+            self.assertIn('stroke="rgba(255,224,158,0.12)"', text)
+            self.assertIn('fill="url(#topHi)"', text)
+            self.assertIn('stop-color="#ffe8b9" stop-opacity="0.28"', text)
+            self.assertIn('rx="11"', text)
+            self.assertIn("wave-pulse", text)
+            self.assertIn('stroke="#ffae34"', text)
+            self.assertNotIn('stroke-dasharray="3 4"', text)
+            if subtitle:
+                self.assertIn(f">{subtitle}</text>", text)
+            else:
+                self.assertNotIn(">nerv-base</text>", text)
+                self.assertNotIn(">Popular</text>", text)
+
+            old_left_bars = [
                 element
                 for element in root.iter()
                 if local_name(element.tag) == "rect"
                 and element.attrib.get("fill") == "#ff9f1c"
                 and element.attrib.get("width") == "3"
             ]
-            self.assertTrue(left_bars, filename)
-            wave_paths = [
-                element
-                for element in root.iter()
-                if local_name(element.tag) == "path"
-                and element.attrib.get("stroke") == "#ff9f1c"
-            ]
-            self.assertGreaterEqual(len(wave_paths), 2, filename)
-            self.assertIn("wave-pulse", text)
+            self.assertFalse(old_left_bars, filename)
+            self.assertNotIn("未来道具", text)
+
+    def test_bottom_visual_and_metrics_contract(self):
+        bottom = self.svg_texts["bottom.svg"]
+        root = ET.fromstring(bottom)
+
+        self.assertEqual(bottom_stat(bottom, "CONTRIB"), "105")
+        self.assertEqual(bottom_stat(bottom, "STARS"), "28")
+        self.assertEqual(bottom_stat(bottom, "STREAK"), "6d")
+
+        for required in [
+            "30D ACTIVITY WAVEFORM",
+            "━ CUM",
+            "━ DAILY",
+            'fill="url(#areaGrad)"',
+            "oscScan 4.4s",
+            "nxBreath 4.2s",
+            'fill="rgba(16,14,11,0.68)"',
+            'stroke="rgba(255,224,158,0.09)"',
+            "#1d1a16",
+            "#38d9a9",
+            'id="sk-clip"',
+            "95.5%",
+            "100%",
+            "105 contributions in the last year",
+            ">Less</text>",
+            ">More</text>",
+            'width="22" height="22"',
+            'fill-opacity="0.055"',
+        ]:
+            self.assertIn(required, bottom)
+
+        polygons = [
+            element for element in root.iter() if local_name(element.tag) == "polygon"
+        ]
+        self.assertEqual(len(polygons), 1)
+        self.assertEqual(len(polygons[0].attrib["points"].split()), 32)
+
+        polylines = [
+            element for element in root.iter() if local_name(element.tag) == "polyline"
+        ]
+        self.assertEqual(len(polylines), 2)
+        for line in polylines:
+            self.assertEqual(len(line.attrib["points"].split()), 30)
+        self.assertIn('stroke="#ffe09e"', bottom)
+        self.assertIn('stroke="#ff9f1c"', bottom)
+
+        cells = [
+            element
+            for element in root.iter()
+            if local_name(element.tag) == "rect"
+            and element.attrib.get("width") == "10.8"
+            and element.attrib.get("height") == "10.8"
+        ]
+        self.assertEqual(len(cells), 52 * 7)
+        for seg_index in range(gp.NUM_SEGS):
+            self.assertIn(f"snk-{seg_index}", bottom)
+        self.assertRegex(
+            bottom, r"animation:sk-0 14\.0s linear -\d+\.\d{2}s infinite"
+        )
+
+        legend_squares = [
+            element
+            for element in root.iter()
+            if local_name(element.tag) == "rect"
+            and element.attrib.get("width") == "9"
+            and element.attrib.get("height") == "9"
+        ]
+        self.assertEqual(len(legend_squares), 5)
+        self.assertIn(
+            'x="24" y="120" width="812" height="144" rx="11"', bottom
+        )
 
     def test_private_repo_isolation(self):
         payload = copy.deepcopy(self.payload)
@@ -435,28 +598,21 @@ class ProfileGenerationTests(unittest.TestCase):
         user["repositories"]["nodes"].insert(0, private_repo)
         user["repositories"]["totalCount"] = len(user["repositories"]["nodes"])
 
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "assets"
-            generate_to_dir(payload, out)
-            svg_texts = {
-                path.name: path.read_text(encoding="utf-8")
-                for path in sorted(out.glob("*.svg"))
-            }
-            self.assertEqual(set(svg_texts), set(EXPECTED_VIEWBOXES))
-            for name, text in svg_texts.items():
-                self.assertNotIn("secret-private-repo", text, name)
-                self.assertNotIn("Cobol", text, name)
-                self.assertNotIn("9999", text, name)
-                self.assertNotIn(
-                    "https://github.com/xiaomai1011/secret-private-repo",
-                    text,
-                    name,
-                )
-            self.assertIn("Followers 6 · Stars 28 · UTC+8", svg_texts["hero.svg"])
-            self.assertIn(">5</text>", svg_texts["hero.svg"])
-            self.assertNotIn("10027", svg_texts["hero.svg"])
-            self.assertNotIn("Cobol", svg_texts["middle.svg"])
-            self.assertIn(">28</text>", svg_texts["telemetry.svg"])
+        svgs = generate_svgs(payload)
+        self.assertEqual(set(svgs), set(EXPECTED_VIEWBOXES))
+        for name, text in svgs.items():
+            self.assertNotIn("secret-private-repo", text, name)
+            self.assertNotIn("Cobol", text, name)
+            self.assertNotIn("9999", text, name)
+            self.assertNotIn(
+                "https://github.com/xiaomai1011/secret-private-repo",
+                text,
+                name,
+            )
+        self.assertEqual(top_stats(svgs["top.svg"]), ("5", "28", "6"))
+        self.assertEqual(bottom_stat(svgs["bottom.svg"], "STARS"), "28")
+        self.assertNotIn("10027", svgs["top.svg"])
+        self.assertNotIn("Cobol", svgs["top.svg"])
 
     def test_transferred_org_repos_restore_cards_languages_and_totals(self):
         self.assertEqual(
@@ -568,17 +724,15 @@ class ProfileGenerationTests(unittest.TestCase):
             self.assertIn(f"★ {stars}", svgs[filename])
         self.assertNotIn(">xiaomai1011</text>", svgs["card-1.svg"])
 
-        middle = svgs["middle.svg"]
-        self.assertIn(">TypeScript</text>", middle)
-        self.assertIn("66%", middle)
-        self.assertIn("22%", middle)
-        self.assertIn("12%", middle)
-        self.assertIn("CSS / JS / PS", middle)
-
-        hero = svgs["hero.svg"]
-        self.assertIn("Followers 6 · Stars 30 · UTC+8", hero)
-        self.assertEqual(hero_repo_total(hero), "6")
-        self.assertEqual(telemetry_value(svgs["telemetry.svg"], "STARS"), "30")
+        top = svgs["top.svg"]
+        self.assertIn(">TypeScript</text>", top)
+        self.assertIn(">Go</text>", top)
+        self.assertIn(">CSS / JS / PS</text>", top)
+        self.assertIn("66%", top)
+        self.assertIn("22%", top)
+        self.assertIn("12%", top)
+        self.assertEqual(top_stats(top), ("6", "30", "6"))
+        self.assertEqual(bottom_stat(svgs["bottom.svg"], "STARS"), "30")
 
     def test_org_private_repo_isolation(self):
         payload = copy.deepcopy(self.payload)
@@ -608,11 +762,9 @@ class ProfileGenerationTests(unittest.TestCase):
             self.assertNotIn("9999", text, name)
             self.assertNotIn("999999", text, name)
             ET.fromstring(text)
-        self.assertIn("Followers 6 · Stars 28 · UTC+8", svgs["hero.svg"])
-        self.assertEqual(hero_repo_total(svgs["hero.svg"]), "5")
-        self.assertEqual(telemetry_value(svgs["telemetry.svg"], "STARS"), "28")
-        self.assertNotIn("Cobol", svgs["middle.svg"])
-        self.assertIn(">TypeScript</text>", svgs["middle.svg"])
+        self.assertEqual(top_stats(svgs["top.svg"]), ("5", "28", "6"))
+        self.assertEqual(bottom_stat(svgs["bottom.svg"], "STARS"), "28")
+        self.assertIn(">TypeScript</text>", svgs["top.svg"])
 
     def test_duplicate_repo_across_user_and_extra_is_not_double_counted(self):
         payload = copy.deepcopy(self.payload)
@@ -639,13 +791,13 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(sum(repo["stargazerCount"] for repo in repos), 28)
 
         svgs = generate_svgs(payload)
-        self.assertIn("Followers 6 · Stars 28 · UTC+8", svgs["hero.svg"])
-        self.assertEqual(hero_repo_total(svgs["hero.svg"]), "5")
-        self.assertEqual(telemetry_value(svgs["telemetry.svg"], "STARS"), "28")
-        middle = svgs["middle.svg"]
-        self.assertIn("66%", middle)
-        self.assertIn("22%", middle)
-        self.assertIn("12%", middle)
+        self.assertEqual(top_stats(svgs["top.svg"]), ("5", "28", "6"))
+        self.assertEqual(bottom_stat(svgs["bottom.svg"], "STARS"), "28")
+        top = svgs["top.svg"]
+        self.assertIn(">TypeScript</text>", top)
+        self.assertIn("66%", top)
+        self.assertIn("22%", top)
+        self.assertIn("12%", top)
 
     def test_missing_extra_repo_is_ignored_gracefully(self):
         payload = copy.deepcopy(self.payload)
@@ -669,11 +821,12 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertEqual(set(svgs), set(EXPECTED_VIEWBOXES))
         for text in svgs.values():
             ET.fromstring(text)
-        self.assertIn("Followers 6 · Stars 25 · UTC+8", svgs["hero.svg"])
-        self.assertEqual(hero_repo_total(svgs["hero.svg"]), "4")
-        self.assertEqual(telemetry_value(svgs["telemetry.svg"], "STARS"), "25")
+        self.assertEqual(top_stats(svgs["top.svg"]), ("4", "25", "6"))
+        self.assertEqual(bottom_stat(svgs["bottom.svg"], "STARS"), "25")
         self.assertNotIn(">StudyNext</text>", svgs["card-1.svg"])
         self.assertIn(">GZIST-DormSignin-Baiyun</text>", svgs["card-1.svg"])
+        for term in CAMPUS_TERMS:
+            self.assertNotIn(term, svgs["card-1.svg"])
 
     def test_fallback_skips_profile_repo_before_other_public_repo(self):
         payload = copy.deepcopy(self.payload)
@@ -759,17 +912,15 @@ class ProfileGenerationTests(unittest.TestCase):
                 ),
             ]
         )
-        with tempfile.TemporaryDirectory() as tmp:
-            out = Path(tmp) / "assets"
-            generate_to_dir(payload, out)
-            card3 = (out / "card-3.svg").read_text(encoding="utf-8")
-            self.assertIn("FreshPublic", card3)
-            self.assertIn("Rust · C", card3)
-            self.assertNotIn("private-newest", card3)
-            self.assertNotIn("ArchivedNewest", card3)
-            self.assertNotIn("ForkNewest", card3)
-            self.assertNotIn("Cobol", card3)
-            ET.fromstring(card3)
+        svgs = generate_svgs(payload)
+        card3 = svgs["card-3.svg"]
+        self.assertIn(">FreshPublic</text>", card3)
+        self.assertIn(">Rust · C</text>", card3)
+        self.assertNotIn("private-newest", card3)
+        self.assertNotIn("ArchivedNewest", card3)
+        self.assertNotIn("ForkNewest", card3)
+        self.assertNotIn("Cobol", card3)
+        ET.fromstring(card3)
 
     def test_fallback_never_steals_later_exact_matches(self):
         payload = copy.deepcopy(self.payload)
@@ -789,7 +940,8 @@ class ProfileGenerationTests(unittest.TestCase):
     def test_readme_workflow_issue_template_and_gitignore(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")
         self.assertNotIn("<table", readme.lower())
-        self.assertIn("width=\"49%\"", readme)
+        self.assertIn('width="49%"', readme)
+        self.assertIn('width="184"', readme)
         self.assertIn(
             '"No one knows what the future holds, that\'s why its potential is infinite." — Makise Kurisu',
             readme,
@@ -817,6 +969,14 @@ class ProfileGenerationTests(unittest.TestCase):
             )
         self.assertNotIn('href="https://github.com/xiaomai1011/StudyNext"', readme)
         self.assertNotIn('href="https://github.com/xiaomai1011/VibeDeck"', readme)
+        for retired in [
+            "hero.svg",
+            "middle.svg",
+            "gadgets-header.svg",
+            "telemetry.svg",
+            "snake.svg",
+        ]:
+            self.assertNotIn(retired, readme)
 
         workflow = (
             ROOT / ".github" / "workflows" / "update-profile.yml"
@@ -829,10 +989,12 @@ class ProfileGenerationTests(unittest.TestCase):
             "PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}",
             "GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
             "python scripts/generate_profile.py --username xiaomai1011 --output-dir dist/assets",
+            "-eq 7",
             "--orphan output",
             "git push --force origin output",
         ]:
             self.assertIn(required, workflow)
+        self.assertNotIn("-eq 10", workflow)
 
         issue_form = (
             ROOT / ".github" / "ISSUE_TEMPLATE" / "d-mail.yml"
@@ -890,10 +1052,14 @@ class SnakePathTests(unittest.TestCase):
             {"contributionDays": [{"date": "2026-01-01", "contributionCount": 0}] * 7}
             for _ in range(53)
         ]
-        svg = gp.build_snake_svg(user, gp.build_metrics(user, gp.public_repos_from_user(user)))
+        user["contributionsCollection"]["contributionCalendar"][
+            "totalContributions"
+        ] = 0
+        metrics = gp.build_metrics(user, gp.public_repos_from_user(user))
+        svg = gp.build_bottom_svg(user, metrics)
         ET.fromstring(svg)
-        self.assertIn("0 ACTIVE DAYS", svg)
-        self.assertIn("linear 0.00s infinite", svg)
+        self.assertIn("0 contributions in the last year", svg)
+        self.assertIn("animation:sk-0 14.0s linear 0.00s infinite", svg)
 
     def test_one_active_day(self):
         grid = [[0] * 52 for _ in range(7)]
@@ -937,31 +1103,33 @@ class SnakePathTests(unittest.TestCase):
         self.assertLess(plan["delay_s"], 0.0)
         self.assertLessEqual(len(plan["board_path"]), 52 * 7)
 
-    def test_generated_snake_svg_contract(self):
+    def test_generated_bottom_svg_snake_contract(self):
         payload = make_payload()
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "assets"
             generate_to_dir(payload, out)
-            snake = (out / "snake.svg").read_text(encoding="utf-8")
-        root = ET.fromstring(snake)
+            bottom = (out / "bottom.svg").read_text(encoding="utf-8")
+        root = ET.fromstring(bottom)
         cells = [
             element
             for element in root.iter()
             if local_name(element.tag) == "rect"
-            and element.attrib.get("width") == "11"
-            and element.attrib.get("height") == "11"
+            and element.attrib.get("width") == "10.8"
+            and element.attrib.get("height") == "10.8"
         ]
         self.assertEqual(len(cells), 52 * 7)
         for seg_index in range(gp.NUM_SEGS):
-            self.assertIn(f"snk-{seg_index}", snake)
-        self.assertIn('id="snk-clip"', snake)
-        self.assertIn("#38d9a9", snake)
-        self.assertIn("95.5%", snake)
-        self.assertIn("100%", snake)
-        self.assertRegex(snake, r"animation:sk-0 14\.0s linear -\d+\.\d{2}s infinite")
-        self.assertIn("WORLDLINE CONTRIBUTION SNAKE", snake)
-        self.assertIn("Less", snake)
-        self.assertIn("More", snake)
+            self.assertIn(f"snk-{seg_index}", bottom)
+        self.assertIn('id="sk-clip"', bottom)
+        self.assertIn("#38d9a9", bottom)
+        self.assertIn("95.5%", bottom)
+        self.assertIn("100%", bottom)
+        self.assertRegex(
+            bottom, r"animation:sk-0 14\.0s linear -\d+\.\d{2}s infinite"
+        )
+        self.assertIn("30D ACTIVITY WAVEFORM", bottom)
+        self.assertIn("Less", bottom)
+        self.assertIn("More", bottom)
 
 
 if __name__ == "__main__":

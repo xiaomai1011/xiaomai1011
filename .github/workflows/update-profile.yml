@@ -38,7 +38,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          test "$(find dist/assets -maxdepth 1 -name '*.svg' | wc -l)" -eq 10
+          test "$(find dist/assets -maxdepth 1 -name '*.svg' | wc -l)" -eq 7
           tmp_dir="$(mktemp -d)"
           mkdir -p "$tmp_dir/assets"
           cp dist/assets/*.svg "$tmp_dir/assets/"

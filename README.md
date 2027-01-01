@@ -1,13 +1,5 @@
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/hero.svg" width="100%" alt="Steins Gate — xiaomai1011 Future Gadget Lab"/>
-</p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/middle.svg" width="100%" alt="Steins Gate — IBN-5100 and Tech Arsenal"/>
-</p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/gadgets-header.svg" width="100%" alt="Future Gadgets"/>
+  <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/top.svg" width="100%" alt="Steins Gate — xiaomai1011 Future Gadget Lab"/>
 </p>
 
 <p align="center"><a href="https://github.com/nerv-base/StudyNext"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/card-1.svg" width="49%" alt="StudyNext"/></a>&nbsp;<a href="https://github.com/xiaomai1011/GZIST-NetKeeper"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/card-2.svg" width="49%" alt="GZIST-NetKeeper"/></a></p>
@@ -15,11 +7,7 @@
 <p align="center"><a href="https://github.com/nerv-base/VibeDeck"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/card-3.svg" width="49%" alt="VibeDeck"/></a>&nbsp;<a href="https://github.com/xiaomai1011/GZIST-Hotspot"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/card-4.svg" width="49%" alt="GZIST-Hotspot"/></a></p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/telemetry.svg" width="100%" alt="Steins Gate — Telemetry"/>
-</p>
-
-<p align="center">
-  <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/snake.svg" width="100%" alt="Steins Gate — Contribution Snake"/>
+  <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/bottom.svg" width="100%" alt="Steins Gate — Telemetry and Contribution Snake"/>
 </p>
 
 <p align="center">
@@ -28,6 +16,6 @@
 
 <p align="center">
   <a href="https://github.com/xiaomai1011/xiaomai1011/issues/new?template=d-mail.yml">
-    <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/dmail-btn.svg" width="196" alt="Send a D-Mail"/>
+    <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/dmail-btn.svg" width="184" alt="Send a D-Mail"/>
   </a>
 </p>
