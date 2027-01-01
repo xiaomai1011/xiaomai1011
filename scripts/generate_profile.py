@@ -75,6 +75,28 @@ PIXEL_PALETTE = {
     "w": "#ffffff",
 }
 
+PHONEWAVE_PALETTE = {
+    "a": "#ff9f1c",
+    "g": "#ffe09e",
+    "m": "#38d9a9",
+    "d": "#6b5335",
+    "k": "#221a12",
+}
+PHONEWAVE_SPRITE = [
+    "..............",
+    ".dddddddddddd.",
+    ".dggggggggggd.",
+    ".dgkkkkkkkkad.",
+    ".dgkmmmmmkmad.",
+    ".dgkmgggmkmad.",
+    ".dgkmgggmkmad.",
+    ".dgkmmmmmkmad.",
+    ".dgkkkkkkkkad.",
+    ".dggggggggggd.",
+    ".dd........dd.",
+    "..............",
+]
+
 METAL_UPA = [
     "................",
     ".....111111.....",
@@ -469,17 +491,19 @@ def wrap_two_lines(
 
 def sprite_to_svg_rects(
     rows: list[str],
-    scale: int = 2,
-    ox: int = 0,
-    oy: int = 0,
+    scale: float = 2,
+    ox: float = 0,
+    oy: float = 0,
+    palette: dict[str, str] | None = None,
 ) -> str:
+    colors = PIXEL_PALETTE if palette is None else palette
     out: list[str] = []
     for y, row in enumerate(rows):
         x = 0
         row_len = len(row)
         while x < row_len:
             ch = row[x]
-            color = PIXEL_PALETTE.get(ch)
+            color = colors.get(ch)
             if color is None:
                 x += 1
                 continue
@@ -1460,6 +1484,14 @@ def build_middle_svg(
             f'font-family="\'Courier New\',ui-monospace,monospace" font-size="8.6" text-anchor="middle">{label}</text>'
         )
 
+    phonewave_pixels = sprite_to_svg_rects(
+        PHONEWAVE_SPRITE,
+        scale=3.0,
+        ox=347.5,
+        oy=89.0,
+        palette=PHONEWAVE_PALETTE,
+    )
+
     style = (
         _common_led_style()
         + """
@@ -1471,6 +1503,8 @@ def build_middle_svg(
 @keyframes uGlint { 0%, 82%, 100% { filter: brightness(1); } 90% { filter: brightness(1.55) drop-shadow(0 0 4px #ffe09e); } }
 .wiggle-icon { transform-box: fill-box; transform-origin: center; animation: bWig 2.6s steps(2, end) infinite; }
 @keyframes bWig { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-6deg); } }
+.pw-bob { animation: pwBob 2.8s ease-in-out infinite; }
+@keyframes pwBob { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-2px); } }
 """.strip()
     )
 
@@ -1499,17 +1533,19 @@ def build_middle_svg(
   <rect class="ibn-sweep" x="0.5" y="27.5" width="423" height="26" fill="url(#ibnBeamGrad)"/>
 </g>
 <text x="12" y="18.5" fill="#ffe09e" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="700" letter-spacing="0.9">IBN-5100 // SERN DECRYPTOR</text>
-{_led(364, 14, MINT, "led-mint", 2.4)}
+{_led(362, 14, MINT, "led-mint", 2.4)}
 <text x="411" y="18.5" fill="#a99e8e" font-family="'Courier New',ui-monospace,monospace" font-size="10" font-weight="700" text-anchor="end">BYPASS</text>
 
-<text x="14" y="50" xml:space="preserve" aria-label="$ whoami  // 未来道具研究所成员" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8"><tspan fill="#ff9f1c" font-weight="700">$ whoami</tspan><tspan fill="#8c7f6e">  // 未来道具研究所成员</tspan></text>
-<text x="14" y="70.5" xml:space="preserve" aria-label="{_attr(f'> {username} · AI Full-Stack Dev')}" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8">> <tspan fill="#ffe09e" font-weight="700">{safe_user}</tspan> · AI Full-Stack Dev</text>
-<text x="14" y="91" xml:space="preserve" aria-label="$ status --building  [PRIVATE WIP]" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8"><tspan fill="#ff9f1c" font-weight="700">$ status --building</tspan></text>
-<rect x="158" y="78" width="76" height="16" rx="3" fill="rgba(255,159,28,0.16)" stroke="rgba(255,159,28,0.40)" stroke-width="1"/>
-<text x="164" y="89.3" font-family="'Courier New',ui-monospace,monospace" font-size="9.5" fill="#ffae34">PRIVATE WIP</text>
-<text x="14" y="111.5" xml:space="preserve" aria-label="> Aporis — Local AI Learning Harness" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8">> <tspan fill="#ffe09e" font-weight="700">Aporis</tspan> — Local AI Learning Harness</text>
-<text x="14" y="132" xml:space="preserve" aria-label="> Go + MyGo · 原文溯源 / 受控评分 / 盲区复盘" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#8c7f6e">> Go + MyGo · 原文溯源 / 受控评分 / 盲区复盘</text>
-<text x="14" y="152.5" xml:space="preserve" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#8c7f6e">// "Everything is the choice of Steins Gate."</text>
+<text x="14" y="50" xml:space="preserve" aria-label="$ whoami  // LabMem #004" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8"><tspan fill="#ff9f1c" font-weight="700">$ whoami</tspan><tspan fill="#8c7f6e">  // LabMem #004</tspan></text>
+<text x="14" y="70.5" xml:space="preserve" aria-label="{_attr(f'> {username} · AI Full-Stack')}" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8">> <tspan fill="#ffe09e" font-weight="700">{safe_user}</tspan> · AI Full-Stack</text>
+<text x="14" y="92" xml:space="preserve" aria-label="$ cat lab.log" font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.4" fill="#e8dcc8"><tspan fill="#ff9f1c" font-weight="700">$ cat</tspan> lab.log</text>
+<text x="14" y="112.5" xml:space="preserve" aria-label="> Building tools &amp; AI toys." font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.0" fill="#d6cab8">> Building tools &amp; AI toys.</text>
+<text x="14" y="132" xml:space="preserve" aria-label="> Local-first · Retro sci-fi." font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="11.0" fill="#a99e8e">> Local-first · Retro sci-fi.</text>
+<text x="14" y="156" xml:space="preserve" aria-label="// Choice of Steins Gate." font-family="'Courier New',ui-monospace,Consolas,monospace" font-size="10.8" fill="#8c7f6e">// Choice of Steins Gate.</text>
+
+<rect x="328" y="76" width="81" height="72" rx="6" fill="#1a1611" stroke="#453624" stroke-width="1" stroke-dasharray="3 3"/>
+<g class="pw-bob" shape-rendering="crispEdges">{phonewave_pixels}{_led(384, 106, MINT, "led-mint", 1.8)}</g>
+<text x="368.5" y="140" fill="#ffae34" font-family="'Courier New',ui-monospace,monospace" font-size="8.2" text-anchor="middle">PHONEWAVE</text>
 
 <rect x="436.5" y="0.5" width="423" height="177" rx="9" fill="#1b1916" stroke="rgba(255,224,158,0.20)" stroke-width="1"/>
 <text x="449.5" y="22" fill="#ff9f1c" font-family="'Courier New',ui-monospace,monospace" font-size="10.5" font-weight="700" letter-spacing="1">TECH ARSENAL &amp; LAB INVENTORY</text>

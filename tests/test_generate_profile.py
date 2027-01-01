@@ -352,13 +352,17 @@ class ProfileGenerationTests(unittest.TestCase):
         for required in [
             "IBN-5100 // SERN DECRYPTOR",
             "BYPASS",
-            "$ whoami  // 未来道具研究所成员",
-            "> xiaomai1011 · AI Full-Stack Dev",
-            "$ status --building",
-            "PRIVATE WIP",
-            "> Aporis — Local AI Learning Harness",
-            "> Go + MyGo · 原文溯源 / 受控评分 / 盲区复盘",
-            '// "Everything is the choice of Steins Gate."',
+            "$ whoami",
+            "// LabMem #004",
+            "xiaomai1011",
+            "AI Full-Stack",
+            "$ cat",
+            "lab.log",
+            "Building tools &amp; AI toys.",
+            "Local-first · Retro sci-fi.",
+            "// Choice of Steins Gate.",
+            "PHONEWAVE",
+            "pw-bob",
             "TECH ARSENAL &amp; LAB INVENTORY",
             "AUTO-SYNC",
             "TypeScript",
@@ -373,6 +377,9 @@ class ProfileGenerationTests(unittest.TestCase):
             'shape-rendering="crispEdges"',
         ]:
             self.assertIn(required, middle)
+        for name, text in self.svg_texts.items():
+            self.assertNotIn("Aporis", text, name)
+            self.assertNotIn("PRIVATE WIP", text, name)
         self.assertIn("#ffe09e", middle)
         self.assertIn("#ff9f1c", middle)
         self.assertIn("#38d9a9", middle)
