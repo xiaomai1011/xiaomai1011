@@ -10,12 +10,15 @@ from __future__ import annotations
 
 import argparse
 import base64
+import datetime
 import json
 import math
 import os
 import re
 import sys
+import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -24,6 +27,7 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parents[1]
 SVG_NS = "http://www.w3.org/2000/svg"
 GRAPHQL_URL = "https://api.github.com/graphql"
+TOKENS_API_URL = "https://tokens.ci/api/users/{username}"
 DEFAULT_USERNAME = "xiaomai1011"
 DEFAULT_OUTPUT_DIR = "dist/assets"
 DEFAULT_PORTRAIT = "src/assets/kurisu_amadeus_256.png"
@@ -696,6 +700,177 @@ def fetch_profile_data(username: str, token: str) -> dict:
         raise RuntimeError("GitHub GraphQL returned invalid JSON") from exc
 
 
+def fetch_tokens_data(
+    username: str,
+    retries: int = 4,
+    timeout: float = 15,
+) -> dict | None:
+    url = TOKENS_API_URL.format(username=urllib.parse.quote(username, safe=""))
+    attempts = max(1, int(retries))
+    last_error: object = None
+    for attempt in range(attempts):
+        request = urllib.request.Request(
+            url,
+            headers={
+                "User-Agent": "Mozilla/5.0",
+                "Accept": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                raw = response.read().decode("utf-8")
+            payload = json.loads(raw)
+            if not isinstance(payload, dict):
+                raise ValueError("tokens.ci returned a non-object payload")
+            return payload
+        except (urllib.error.URLError, OSError, ValueError) as exc:
+            last_error = exc
+            if attempt + 1 < attempts:
+                time.sleep(attempt + 1)
+    print(
+        f"Warning: tokens.ci sync failed after {attempts} attempts "
+        f"({last_error}); rendering SYNC STANDBY.",
+        file=sys.stderr,
+    )
+    return None
+
+
+def load_tokens_payload(tokens_json: str) -> dict | None:
+    try:
+        with Path(tokens_json).open("r", encoding="utf-8-sig") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError) as exc:
+        print(
+            f"Warning: could not read tokens.ci payload from {tokens_json} "
+            f"({exc}); rendering SYNC STANDBY.",
+            file=sys.stderr,
+        )
+        return None
+    if not isinstance(payload, dict):
+        print(
+            f"Warning: tokens.ci payload in {tokens_json} is not an object; "
+            "rendering SYNC STANDBY.",
+            file=sys.stderr,
+        )
+        return None
+    return payload
+
+
+def format_compact_tokens(n: float) -> str:
+    value = float(n)
+    if value >= 1e9:
+        return f"{value / 1e9:.1f}B"
+    if value >= 1e6:
+        return f"{value / 1e6:.1f}M"
+    if value >= 1e3:
+        return f"{value / 1e3:.1f}K"
+    return str(int(value))
+
+
+def format_compact_cost(c: float) -> str:
+    value = float(c)
+    if value >= 1e3:
+        return f"${value / 1e3:.1f}K"
+    if value >= 100:
+        return f"${value:.0f}"
+    return f"${value:.1f}"
+
+
+def _tokens_number(value: object) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0.0
+    return float(value) if math.isfinite(value) else 0.0
+
+
+def _tokens_date(value: object) -> datetime.date | None:
+    if not isinstance(value, str) or len(value) < 10:
+        return None
+    try:
+        return datetime.date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+
+
+def build_tokens_metrics(tokens_payload: object) -> dict:
+    metrics = {
+        "available": False,
+        "total_tokens": 0,
+        "total_cost": 0.0,
+        "rank": None,
+        "active_days": 0,
+        "sessions": 0,
+        "today_tokens": 0,
+        "today_cost": 0.0,
+        "pulse_30d": [0] * 30,
+    }
+    if not isinstance(tokens_payload, dict):
+        return metrics
+
+    stats = tokens_payload.get("stats")
+    stats = stats if isinstance(stats, dict) else {}
+    user = tokens_payload.get("user")
+    user = user if isinstance(user, dict) else {}
+    range_info = tokens_payload.get("dateRange")
+    range_info = range_info if isinstance(range_info, dict) else {}
+
+    contributions: list[dict] = []
+    raw_contributions = tokens_payload.get("contributions")
+    if isinstance(raw_contributions, list):
+        contributions = [
+            item
+            for item in raw_contributions
+            if isinstance(item, dict) and isinstance(item.get("date"), str)
+        ]
+    contributions.sort(key=lambda item: item["date"])
+
+    end_date = _tokens_date(range_info.get("end"))
+    if end_date is None and contributions:
+        end_date = _tokens_date(contributions[-1]["date"])
+    if end_date is None:
+        end_date = datetime.datetime.now(datetime.timezone.utc).date()
+
+    by_date: dict[str, dict] = {}
+    for item in contributions:
+        day = _tokens_date(item["date"])
+        if day is not None:
+            by_date[day.isoformat()] = item
+
+    today_record = by_date.get(end_date.isoformat())
+    if today_record is None and contributions:
+        today_record = contributions[-1]
+    today_totals = today_record.get("totals") if today_record else None
+    today_totals = today_totals if isinstance(today_totals, dict) else {}
+
+    pulse: list[int] = []
+    for offset in range(29, -1, -1):
+        day_key = (end_date - datetime.timedelta(days=offset)).isoformat()
+        record = by_date.get(day_key)
+        totals = record.get("totals") if record else None
+        totals = totals if isinstance(totals, dict) else {}
+        pulse.append(safe_int(totals.get("tokens"), 0))
+
+    rank = user.get("rank")
+    if isinstance(rank, bool) or not isinstance(rank, (int, float)):
+        rank = None
+    else:
+        rank = int(rank)
+
+    metrics.update(
+        {
+            "available": True,
+            "total_tokens": safe_int(stats.get("totalTokens"), 0),
+            "total_cost": _tokens_number(stats.get("totalCost")),
+            "rank": rank,
+            "active_days": safe_int(stats.get("activeDays"), 0),
+            "sessions": safe_int(stats.get("sessionCount"), 0),
+            "today_tokens": safe_int(today_totals.get("tokens"), 0),
+            "today_cost": _tokens_number(today_totals.get("cost")),
+            "pulse_30d": pulse,
+        }
+    )
+    return metrics
+
+
 def public_repos_from_user(user: dict) -> list[dict]:
     repositories = user.get("repositories") or {}
     nodes = repositories.get("nodes") if isinstance(repositories, dict) else []
@@ -1332,7 +1507,7 @@ def build_top_svg(
     defs = (
         _common_led_filter()
         + """
-<clipPath id="canvasClip"><path d="M14 0 H846 Q860 0 860 14 V478 H0 V14 Q0 0 14 0 Z"/></clipPath>
+<clipPath id="canvasClip"><path d="M14 0 H846 Q860 0 860 14 V448 H0 V14 Q0 0 14 0 Z"/></clipPath>
 <linearGradient id="canvasBg" x1="0%" y1="0%" x2="0%" y2="100%">
   <stop offset="0%" stop-color="#131210"/>
   <stop offset="45%" stop-color="#0f0f0e"/>
@@ -1354,7 +1529,7 @@ def build_top_svg(
   <stop offset="55%" stop-color="#ffffff" stop-opacity="0.55"/>
   <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
 </linearGradient>
-<mask id="dotsMask"><rect width="860" height="478" fill="url(#dotFade)"/></mask>
+<mask id="dotsMask"><rect width="860" height="448" fill="url(#dotFade)"/></mask>
 <linearGradient id="fadeRule" x1="0%" y1="0%" x2="100%" y2="0%">
   <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
   <stop offset="22%" stop-color="#ffe09e" stop-opacity="0.20"/>
@@ -1435,10 +1610,10 @@ def build_top_svg(
     body = f"""
 <desc>Reading Steiner divergence meter: 1.048596 / 0.571024.</desc>
 <g clip-path="url(#canvasClip)">
-  <rect x="0" y="0" width="860" height="478" fill="url(#canvasBg)"/>
+  <rect x="0" y="0" width="860" height="448" fill="url(#canvasBg)"/>
   <ellipse cx="206" cy="76" rx="330" ry="130" fill="url(#ambientAmber)"/>
   <ellipse cx="671" cy="96" rx="260" ry="105" fill="url(#ambientGold)"/>
-  <rect x="0" y="0" width="860" height="478" fill="url(#dots)" mask="url(#dotsMask)"/>
+  <rect x="0" y="0" width="860" height="448" fill="url(#dots)" mask="url(#dotsMask)"/>
 </g>
 
 <rect x="30" y="28" width="266" height="254" rx="14" fill="#000000" opacity="0.34" filter="url(#crtShadow)"/>
@@ -1507,18 +1682,190 @@ def build_top_svg(
 <line x1="440" y1="396" x2="836" y2="396" stroke="rgba(255,224,158,0.08)" stroke-width="1"/>
 {''.join(inventory_markup)}
 
-<rect x="24" y="446" width="812" height="1" fill="url(#fadeRule)"/>
-<text x="24" y="469" fill="#ffae34" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.5">FUTURE GADGETS // SELECTED WORKS</text>
-<text x="836" y="469" fill="#8f8272" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.2" text-anchor="end">4 ACTIVE WORLDLINES</text>
 """.strip()
 
     return _wrap_svg(
         860,
-        478,
+        448,
         body,
         defs=defs,
         style=style,
         label="Steins Gate profile hero and lab log",
+    )
+
+
+def build_tokens_svg(tokens_metrics: dict, username: str) -> str:
+    available = bool(tokens_metrics.get("available"))
+    safe_user = _text(ellipsize_text(username, 260, 10, mono=True))
+
+    if available:
+        tok_str = format_compact_tokens(tokens_metrics.get("total_tokens", 0))
+        cost_str = format_compact_cost(tokens_metrics.get("total_cost", 0.0))
+        rank = tokens_metrics.get("rank")
+        rank_str = f"#{rank}" if rank is not None else "#--"
+        active_days = safe_int(tokens_metrics.get("active_days"), 0)
+        sessions_str = f"{safe_int(tokens_metrics.get('sessions'), 0):,}"
+        today_tok = format_compact_tokens(tokens_metrics.get("today_tokens", 0))
+        today_cost = format_compact_cost(tokens_metrics.get("today_cost", 0.0))
+        sync_text = f"{active_days} ACTIVE DAYS \u00b7 LIVE SYNC"
+        sync_color = "#a99e8e"
+        sync_led = MINT
+        sync_class = "led-mint"
+    else:
+        tok_str = "--"
+        cost_str = "--"
+        rank_str = "#--"
+        sessions_str = "--"
+        today_tok = "--"
+        today_cost = "--"
+        sync_text = "SYNC STANDBY"
+        sync_color = "#8f8272"
+        sync_led = "#6e6559"
+        sync_class = ""
+
+    pulse = [
+        safe_int(value, 0) for value in (tokens_metrics.get("pulse_30d") or [])
+    ][:30]
+    pulse.extend([0] * (30 - len(pulse)))
+    max_pulse = max(pulse) or 1
+
+    bar_markup: list[str] = []
+    for index, value in enumerate(pulse):
+        ratio = value / max_pulse
+        if value <= 0:
+            height = 4.0
+            fill = "#24201a"
+            extra = ""
+        else:
+            height = max(6.0, round(ratio * 42.0, 1))
+            if ratio > 0.65:
+                fill = "#ffe09e"
+            elif ratio > 0.28:
+                fill = "#ff9f1c"
+            else:
+                fill = "#9a5c16"
+            extra = (
+                f' class="tok-flick" '
+                f'style="animation-delay:{index * 0.09:.2f}s"'
+            )
+        bar_markup.append(
+            f'<rect{extra} x="{481.75 + index * 11.0:.2f}" '
+            f'y="{106.0 - height:.1f}" width="7.5" height="{height:.1f}" '
+            f'rx="2.2" fill="{fill}"/>'
+        )
+
+    sync_width = estimate_text_width(sync_text, 9.8, mono=True, bold=True)
+    led_x = 814.0 - sync_width - 11.0
+
+    defs = (
+        _common_led_filter()
+        + "\n"
+        + """
+<clipPath id="tokClip"><rect x="24" y="2" width="812" height="152" rx="12"/></clipPath>
+<linearGradient id="tokBg" x1="0%" y1="0%" x2="100%" y2="100%">
+  <stop offset="0%" stop-color="#201b15"/>
+  <stop offset="100%" stop-color="#12100d"/>
+</linearGradient>
+<radialGradient id="tokWarm" cx="12%" cy="0%" r="70%">
+  <stop offset="0%" stop-color="#ff9f1c" stop-opacity="0.10"/>
+  <stop offset="100%" stop-color="#ff9f1c" stop-opacity="0"/>
+</radialGradient>
+<pattern id="tokDots" width="22" height="22" patternUnits="userSpaceOnUse">
+  <circle cx="1" cy="1" r="0.9" fill="#ffe09e" fill-opacity="0.05"/>
+</pattern>
+<linearGradient id="tokTopLine" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
+  <stop offset="18%" stop-color="#ffe09e" stop-opacity="0.16"/>
+  <stop offset="50%" stop-color="#fff6e5" stop-opacity="0.30"/>
+  <stop offset="82%" stop-color="#ffe09e" stop-opacity="0.16"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
+</linearGradient>
+<filter id="tokGlow" x="-50%" y="-50%" width="200%" height="200%">
+  <feGaussianBlur stdDeviation="3" result="blur"/>
+  <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+</filter>
+""".strip()
+    )
+
+    style = (
+        _common_led_style()
+        + "\n"
+        + """
+.tok-flick { animation: tokFlick 3.8s ease-in-out infinite; }
+@keyframes tokFlick { 0%, 100% { opacity: 1; } 50% { opacity: 0.74; } }
+""".strip()
+    )
+
+    body = f"""
+<rect x="24" y="2" width="812" height="152" rx="12" fill="url(#tokBg)" stroke="rgba(255,224,158,0.12)" stroke-width="1"/>
+<g clip-path="url(#tokClip)">
+  <rect x="24" y="2" width="812" height="152" fill="url(#tokWarm)"/>
+  <rect x="24" y="2" width="812" height="152" fill="url(#tokDots)"/>
+</g>
+<line x1="24" y1="2.5" x2="836" y2="2.5" stroke="url(#tokTopLine)" stroke-width="1"/>
+
+<text x="46" y="26.3" fill="#ffae34" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.4">AI NEURAL TELEMETRY // TOKENS.CI</text>
+{_led(led_x, 23.2, sync_led, sync_class, 2.1)}
+<text x="{led_x + 9.5:.1f}" y="26.3" fill="{sync_color}" font-family="Courier New,ui-monospace,monospace" font-size="9.3" font-weight="700" letter-spacing="0.9">{sync_text}</text>
+
+<g aria-label="TOKENS">
+  <rect x="46" y="58" width="1.5" height="46" fill="rgba(255,159,28,0.36)"/>
+  <text x="58" y="71" fill="#8b8072" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="1">TOKENS</text>
+  <text x="58" y="97" fill="#ffe09e" font-family="Courier New,ui-monospace,monospace" font-size="25" font-weight="700" filter="url(#tokGlow)">{tok_str}</text>
+</g>
+<g aria-label="COST">
+  <rect x="196" y="58" width="1.5" height="46" fill="rgba(255,159,28,0.36)"/>
+  <text x="208" y="71" fill="#8b8072" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="1">COST</text>
+  <text x="208" y="97" fill="#ff9f1c" font-family="Courier New,ui-monospace,monospace" font-size="25" font-weight="700" filter="url(#tokGlow)">{cost_str}</text>
+</g>
+<g aria-label="RANK">
+  <rect x="342" y="58" width="1.5" height="46" fill="rgba(56,217,169,0.45)"/>
+  <text x="354" y="71" fill="#8b8072" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="1">RANK</text>
+  <text x="354" y="97" fill="#38d9a9" font-family="Courier New,ui-monospace,monospace" font-size="25" font-weight="700" filter="url(#tokGlow)">{rank_str}</text>
+</g>
+
+<text x="476" y="52" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="1">30D TOKEN PULSE</text>
+<text x="814" y="52" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="9" letter-spacing="0.6" text-anchor="end">TODAY <tspan fill="#ffe09e" font-weight="700">{today_tok} \u00b7 {today_cost}</tspan></text>
+{''.join(bar_markup)}
+
+<line x1="46" y1="120" x2="814" y2="120" stroke="rgba(255,224,158,0.08)" stroke-width="1"/>
+<text x="46" y="139" fill="#8c8274" font-family="Courier New,ui-monospace,monospace" font-size="10">@{safe_user} \u00b7 {sessions_str} AI coding sessions</text>
+<text x="814" y="139" fill="#a99e8e" font-family="Courier New,ui-monospace,monospace" font-size="10" text-anchor="end">tokens.ci/u/{safe_user} \u2197</text>
+""".strip()
+
+    return _wrap_svg(
+        860,
+        156,
+        body,
+        defs=defs,
+        style=style,
+        label="tokens.ci AI coding telemetry",
+    )
+
+
+def build_gadgets_header_svg() -> str:
+    defs = """
+<linearGradient id="ghRule" x1="0%" y1="0%" x2="100%" y2="0%">
+  <stop offset="0%" stop-color="#ffe09e" stop-opacity="0"/>
+  <stop offset="22%" stop-color="#ffe09e" stop-opacity="0.20"/>
+  <stop offset="50%" stop-color="#ff9f1c" stop-opacity="0.34"/>
+  <stop offset="78%" stop-color="#ffe09e" stop-opacity="0.20"/>
+  <stop offset="100%" stop-color="#ffe09e" stop-opacity="0"/>
+</linearGradient>
+""".strip()
+
+    body = """
+<rect x="24" y="8" width="812" height="1" fill="url(#ghRule)"/>
+<text x="24" y="30" fill="#ffae34" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.5">FUTURE GADGETS // SELECTED WORKS</text>
+<text x="836" y="30" fill="#8f8272" font-family="Courier New,ui-monospace,monospace" font-size="9.8" font-weight="700" letter-spacing="1.2" text-anchor="end">4 ACTIVE WORLDLINES</text>
+""".strip()
+
+    return _wrap_svg(
+        860,
+        36,
+        body,
+        defs=defs,
+        label="Future gadgets selected works",
     )
 
 
@@ -1891,14 +2238,18 @@ def generate_assets(
     username: str,
     portrait_bytes: bytes,
     output_dir: Path,
+    tokens_data: dict | None = None,
 ) -> dict[str, Path]:
     public_repos = public_repos_from_user(user)
     metrics = build_metrics(user, public_repos)
     language_slots = build_language_slots(public_repos)
     card_views = select_card_views(public_repos, username)
+    tokens_metrics = build_tokens_metrics(tokens_data)
 
     assets = {
         "top.svg": build_top_svg(username, metrics, portrait_bytes, language_slots),
+        "tokens.svg": build_tokens_svg(tokens_metrics, username),
+        "gadgets-header.svg": build_gadgets_header_svg(),
         "card-1.svg": build_card_svg(card_views[0]),
         "card-2.svg": build_card_svg(card_views[1]),
         "card-3.svg": build_card_svg(card_views[2]),
@@ -1960,6 +2311,11 @@ def build_parser() -> argparse.ArgumentParser:
         default=DEFAULT_PORTRAIT,
         help="PNG portrait embedded in top.svg (default: src/assets/kurisu_amadeus_256.png).",
     )
+    parser.add_argument(
+        "--tokens-json",
+        default=None,
+        help="Optional local tokens.ci JSON file; skips all tokens.ci network requests.",
+    )
     return parser
 
 
@@ -1981,6 +2337,13 @@ def main(argv: list[str] | None = None) -> int:
             payload = fetch_profile_data(args.username, token)
             user = extract_user(payload)
 
+        if args.tokens_json:
+            tokens_payload = load_tokens_payload(args.tokens_json)
+        elif args.input_json:
+            tokens_payload = None
+        else:
+            tokens_payload = fetch_tokens_data(args.username)
+
         portrait_path = _resolve_portrait_path(args.portrait)
         portrait_bytes = portrait_path.read_bytes()
         written = generate_assets(
@@ -1988,6 +2351,7 @@ def main(argv: list[str] | None = None) -> int:
             args.username,
             portrait_bytes,
             Path(args.output_dir),
+            tokens_payload,
         )
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print(f"Error: {exc}", file=sys.stderr)

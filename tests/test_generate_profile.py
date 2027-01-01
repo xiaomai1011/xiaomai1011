@@ -1,5 +1,8 @@
 import base64
+import contextlib
 import copy
+import datetime
+import io
 import json
 import math
 import os
@@ -8,8 +11,10 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import urllib.error
 import xml.etree.ElementTree as ET
 from pathlib import Path
+from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +29,9 @@ FORBIDDEN_STEINS = "Steins" + ";Gate"
 CORRECT_STEINS = "Steins Gate"
 
 EXPECTED_VIEWBOXES = {
-    "top.svg": "0 0 860 478",
+    "top.svg": "0 0 860 448",
+    "tokens.svg": "0 0 860 156",
+    "gadgets-header.svg": "0 0 860 36",
     "card-1.svg": "0 0 422 138",
     "card-2.svg": "0 0 422 138",
     "card-3.svg": "0 0 422 138",
@@ -217,6 +224,35 @@ def generate_svgs(payload):
         }
 
 
+def make_tokens_payload():
+    end_date = datetime.date(2027, 1, 2)
+    contributions = []
+    for offset in range(29, -1, -1):
+        day = end_date - datetime.timedelta(days=offset)
+        tokens = 0 if offset == 9 else (30 - offset) * 1_000_000
+        contributions.append(
+            {
+                "date": day.isoformat(),
+                "totals": {
+                    "tokens": tokens,
+                    "cost": round(tokens / 1e6 * 0.4, 4),
+                },
+            }
+        )
+    contributions[-1]["totals"] = {"tokens": 63_421_559, "cost": 20.7904}
+    return {
+        "user": {"username": "xiaomai1011", "rank": 482},
+        "stats": {
+            "totalTokens": 19_524_655_565,
+            "totalCost": 3908.3202,
+            "activeDays": 109,
+            "sessionCount": 4776,
+        },
+        "dateRange": {"start": "2026-08-23", "end": "2027-01-02"},
+        "contributions": contributions,
+    }
+
+
 def top_stats(svg_text):
     match = re.search(
         r'aria-label="(\d+) Repos · (\d+) Stars · (\d+) Followers"',
@@ -291,7 +327,7 @@ class ProfileGenerationTests(unittest.TestCase):
     def test_offline_cli_generates_all_svgs_and_parses(self):
         self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
         self.assertEqual(set(self.svg_texts), set(EXPECTED_VIEWBOXES))
-        self.assertEqual(len(self.svg_texts), 7)
+        self.assertEqual(len(self.svg_texts), 9)
         for name, view_box in EXPECTED_VIEWBOXES.items():
             text = self.svg_texts[name]
             root = ET.fromstring(text)
@@ -368,8 +404,6 @@ class ProfileGenerationTests(unittest.TestCase):
             ">BANANA</text>",
             ">LABMEM</text>",
             ">DR PEPPER</text>",
-            "FUTURE GADGETS // SELECTED WORKS",
-            "4 ACTIVE WORLDLINES",
             "AI Full-Stack Developer · Building local-first tools &amp; playful experiments.",
             "> EL PSY CONGROO.",
             'aria-label="5 Repos · 28 Stars · 6 Followers"',
@@ -439,6 +473,30 @@ class ProfileGenerationTests(unittest.TestCase):
         self.assertIn('fill="url(#barA)"', top)
         self.assertIn('fill="url(#barB)"', top)
         self.assertIn('fill="url(#barC)"', top)
+
+        self.assertNotIn("FUTURE GADGETS", top)
+        self.assertNotIn("4 ACTIVE WORLDLINES", top)
+        self.assertNotIn('y="446"', top)
+
+    def test_gadgets_header_visual_contract(self):
+        header = self.svg_texts["gadgets-header.svg"]
+        root = ET.fromstring(header)
+        self.assertEqual(
+            header.count("<rect"),
+            1,
+            "header should draw a single hairline and no outer frame",
+        )
+        self.assertIn('x="24" y="8" width="812" height="1"', header)
+        self.assertIn("FUTURE GADGETS // SELECTED WORKS", header)
+        self.assertIn("4 ACTIVE WORLDLINES", header)
+        self.assertIn('x="24" y="30"', header)
+        self.assertIn('x="836" y="30"', header)
+        texts = [
+            "".join(element.itertext()).strip()
+            for element in root.iter()
+            if local_name(element.tag) == "text"
+        ]
+        self.assertEqual(len(texts), 2)
 
     def test_cards_unified_palette_and_data(self):
         expected = [
@@ -972,11 +1030,19 @@ class ProfileGenerationTests(unittest.TestCase):
         for retired in [
             "hero.svg",
             "middle.svg",
-            "gadgets-header.svg",
             "telemetry.svg",
             "snake.svg",
         ]:
             self.assertNotIn(retired, readme)
+
+        self.assertIn('href="https://tokens.ci/u/xiaomai1011"', readme)
+        top_index = readme.index("assets/top.svg")
+        tokens_index = readme.index("assets/tokens.svg")
+        header_index = readme.index("assets/gadgets-header.svg")
+        card_index = readme.index("assets/card-1.svg")
+        self.assertLess(top_index, tokens_index)
+        self.assertLess(tokens_index, header_index)
+        self.assertLess(header_index, card_index)
 
         workflow = (
             ROOT / ".github" / "workflows" / "update-profile.yml"
@@ -989,7 +1055,7 @@ class ProfileGenerationTests(unittest.TestCase):
             "PROFILE_TOKEN: ${{ secrets.PROFILE_TOKEN }}",
             "GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}",
             "python scripts/generate_profile.py --username xiaomai1011 --output-dir dist/assets",
-            "-eq 7",
+            "-eq 9",
             "--orphan output",
             "git push --force origin output",
         ]:
@@ -1130,6 +1196,227 @@ class SnakePathTests(unittest.TestCase):
         self.assertIn("30D ACTIVITY WAVEFORM", bottom)
         self.assertIn("Less", bottom)
         self.assertIn("More", bottom)
+
+
+class TokensTelemetryTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls._tmp = tempfile.TemporaryDirectory()
+        cls.tmp_path = Path(cls._tmp.name)
+        cls.profile_path = cls.tmp_path / "profile.json"
+        cls.tokens_path = cls.tmp_path / "tokens.json"
+        cls.assets_dir = cls.tmp_path / "assets"
+        cls.profile_path.write_text(
+            json.dumps(make_payload(), ensure_ascii=False), encoding="utf-8"
+        )
+        cls.tokens_path.write_text(
+            json.dumps(make_tokens_payload(), ensure_ascii=False),
+            encoding="utf-8",
+        )
+        env = os.environ.copy()
+        env.pop("PROFILE_TOKEN", None)
+        env.pop("GITHUB_TOKEN", None)
+        cls.proc = subprocess.run(
+            [
+                sys.executable,
+                str(ROOT / "scripts" / "generate_profile.py"),
+                "--input-json",
+                str(cls.profile_path),
+                "--tokens-json",
+                str(cls.tokens_path),
+                "--output-dir",
+                str(cls.assets_dir),
+            ],
+            cwd=str(ROOT),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        target = cls.assets_dir / "tokens.svg"
+        cls.text = target.read_text(encoding="utf-8") if target.exists() else ""
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._tmp.cleanup()
+
+    def pulse_bars(self, text):
+        root = ET.fromstring(text)
+        return [
+            element
+            for element in root.iter()
+            if local_name(element.tag) == "rect"
+            and element.attrib.get("width") == "7.5"
+        ]
+
+    def test_live_metrics_render_compact_values(self):
+        self.assertEqual(self.proc.returncode, 0, self.proc.stderr)
+        text = self.text
+        root = ET.fromstring(text)
+        self.assertEqual(root.attrib.get("viewBox"), "0 0 860 156")
+        for required in [
+            "AI NEURAL TELEMETRY // TOKENS.CI",
+            "19.5B",
+            "$3.9K",
+            "#482",
+            "109 ACTIVE DAYS",
+            "LIVE SYNC",
+            ">TOKENS</text>",
+            ">COST</text>",
+            ">RANK</text>",
+            "30D TOKEN PULSE",
+            "TODAY",
+            "63.4M",
+            "$20.8",
+            "4,776 AI coding sessions",
+            "tokens.ci/u/xiaomai1011",
+            "rgba(56,217,169,0.45)",
+        ]:
+            self.assertIn(required, text)
+        self.assertNotIn("SYNC STANDBY", text)
+        self.assertIn('x="24" y="2" width="812" height="152" rx="12"', text)
+        self.assertIn("url(#tokTopLine)", text)
+
+    def test_pulse_bars_share_baseline_and_span_30_days(self):
+        bars = self.pulse_bars(self.text)
+        self.assertEqual(len(bars), 30)
+        for bar in bars:
+            bottom = float(bar.attrib["y"]) + float(bar.attrib["height"])
+            self.assertAlmostEqual(bottom, 106.0, places=1)
+            self.assertEqual(bar.attrib.get("rx"), "2.2")
+        silent = [bar for bar in bars if bar.attrib.get("fill") == "#24201a"]
+        self.assertEqual(len(silent), 1)
+        self.assertEqual(float(silent[0].attrib["height"]), 4.0)
+        self.assertEqual(float(bars[-1].attrib["height"]), 42.0)
+        self.assertEqual(bars[-1].attrib.get("fill"), "#ffe09e")
+        self.assertIn("tokFlick 3.8s", self.text)
+
+    def test_offline_degrades_to_sync_standby_without_network(self):
+        out_dir = self.tmp_path / "offline-assets"
+
+        def forbidden(*args, **kwargs):
+            raise AssertionError("offline mode must not touch the network")
+
+        with mock.patch.object(gp, "fetch_tokens_data", forbidden), mock.patch.object(
+            gp.urllib.request, "urlopen", forbidden
+        ):
+            code = gp.main(
+                [
+                    "--input-json",
+                    str(self.profile_path),
+                    "--output-dir",
+                    str(out_dir),
+                ]
+            )
+        self.assertEqual(code, 0)
+        text = (out_dir / "tokens.svg").read_text(encoding="utf-8")
+        ET.fromstring(text)
+        self.assertIn("SYNC STANDBY", text)
+        self.assertNotIn("LIVE SYNC", text)
+        self.assertIn(">TOKENS</text>", text)
+        bars = self.pulse_bars(text)
+        self.assertEqual(len(bars), 30)
+        for bar in bars:
+            self.assertEqual(bar.attrib.get("fill"), "#24201a")
+            self.assertEqual(float(bar.attrib["height"]), 4.0)
+
+    def test_generate_assets_tokens_data_none_renders_standby(self):
+        user = gp.extract_user(make_payload())
+        portrait = (ROOT / "src/assets/kurisu_amadeus_256.png").read_bytes()
+        with tempfile.TemporaryDirectory() as tmp:
+            written = gp.generate_assets(
+                user, "xiaomai1011", portrait, Path(tmp), None
+            )
+            self.assertEqual(len(written), 9)
+            text = written["tokens.svg"].read_text(encoding="utf-8")
+        ET.fromstring(text)
+        self.assertIn("SYNC STANDBY", text)
+        self.assertNotIn("Traceback", text)
+
+
+class TokensMetricsTests(unittest.TestCase):
+    def test_compact_formatters(self):
+        self.assertEqual(gp.format_compact_tokens(19_524_655_565), "19.5B")
+        self.assertEqual(gp.format_compact_tokens(63_421_559), "63.4M")
+        self.assertEqual(gp.format_compact_tokens(12_345), "12.3K")
+        self.assertEqual(gp.format_compact_tokens(482), "482")
+        self.assertEqual(gp.format_compact_cost(3908.3202), "$3.9K")
+        self.assertEqual(gp.format_compact_cost(120.4), "$120")
+        self.assertEqual(gp.format_compact_cost(20.7904), "$20.8")
+
+    def test_missing_payload_degrades_without_dividing_by_zero(self):
+        metrics = gp.build_tokens_metrics(None)
+        self.assertFalse(metrics["available"])
+        self.assertEqual(metrics["pulse_30d"], [0] * 30)
+        self.assertEqual(metrics["total_tokens"], 0)
+        self.assertIsNone(metrics["rank"])
+        svg = gp.build_tokens_svg(metrics, "xiaomai1011")
+        ET.fromstring(svg)
+        self.assertIn("SYNC STANDBY", svg)
+
+    def test_pulse_aligns_to_date_range_end(self):
+        payload = make_tokens_payload()
+        payload["contributions"] = payload["contributions"][-3:]
+        metrics = gp.build_tokens_metrics(payload)
+        self.assertTrue(metrics["available"])
+        self.assertEqual(metrics["rank"], 482)
+        self.assertEqual(len(metrics["pulse_30d"]), 30)
+        self.assertEqual(metrics["pulse_30d"][-3], 28_000_000)
+        self.assertEqual(metrics["pulse_30d"][-1], 63_421_559)
+        self.assertEqual(metrics["today_tokens"], 63_421_559)
+        self.assertEqual(metrics["today_cost"], 20.7904)
+
+    def test_empty_object_payload_stays_renderable(self):
+        metrics = gp.build_tokens_metrics({})
+        self.assertTrue(metrics["available"])
+        self.assertEqual(len(metrics["pulse_30d"]), 30)
+        svg = gp.build_tokens_svg(metrics, "xiaomai1011")
+        ET.fromstring(svg)
+
+
+class TokensFetchTests(unittest.TestCase):
+    def test_fetch_retries_with_backoff_and_warns_instead_of_raising(self):
+        calls = []
+
+        def failing(request, timeout=None):
+            calls.append((request.full_url, timeout, request.get_header("User-agent"), request.get_header("Accept")))
+            raise urllib.error.URLError("offline")
+
+        stderr = io.StringIO()
+        with mock.patch.object(
+            gp.urllib.request, "urlopen", failing
+        ), mock.patch.object(gp.time, "sleep") as sleep, contextlib.redirect_stderr(
+            stderr
+        ):
+            result = gp.fetch_tokens_data("xiaomai1011")
+
+        self.assertIsNone(result)
+        self.assertEqual(len(calls), 4)
+        self.assertEqual([call.args[0] for call in sleep.call_args_list], [1, 2, 3])
+        url, timeout, user_agent, accept = calls[0]
+        self.assertEqual(url, "https://tokens.ci/api/users/xiaomai1011")
+        self.assertEqual(timeout, 15)
+        self.assertEqual(user_agent, "Mozilla/5.0")
+        self.assertEqual(accept, "application/json")
+        self.assertIn("Warning:", stderr.getvalue())
+
+    def test_fetch_returns_json_object(self):
+        payload = {"user": {"rank": 1}, "stats": {"totalTokens": 1}}
+
+        class FakeResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc_info):
+                return False
+
+            def read(self):
+                return json.dumps(payload).encode("utf-8")
+
+        with mock.patch.object(
+            gp.urllib.request, "urlopen", return_value=FakeResponse()
+        ):
+            self.assertEqual(gp.fetch_tokens_data("xiaomai1011"), payload)
 
 
 if __name__ == "__main__":

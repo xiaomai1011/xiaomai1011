@@ -2,6 +2,14 @@
   <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/top.svg" width="100%" alt="Steins Gate — xiaomai1011 Future Gadget Lab"/>
 </p>
 
+<p align="center">
+  <a href="https://tokens.ci/u/xiaomai1011"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/tokens.svg" width="100%" alt="AI Neural Telemetry — tokens.ci"/></a>
+</p>
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/gadgets-header.svg" width="100%" alt="Future Gadgets — Selected Works"/>
+</p>
+
 <p align="center"><a href="https://github.com/nerv-base/StudyNext"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/card-1.svg" width="49%" alt="StudyNext"/></a>&nbsp;<a href="https://github.com/xiaomai1011/GZIST-NetKeeper"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/card-2.svg" width="49%" alt="GZIST-NetKeeper"/></a></p>
 
 <p align="center"><a href="https://github.com/nerv-base/VibeDeck"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/card-3.svg" width="49%" alt="VibeDeck"/></a>&nbsp;<a href="https://github.com/xiaomai1011/GZIST-Hotspot"><img src="https://raw.githubusercontent.com/xiaomai1011/xiaomai1011/output/assets/card-4.svg" width="49%" alt="GZIST-Hotspot"/></a></p>
